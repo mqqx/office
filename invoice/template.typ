@@ -90,7 +90,8 @@
       grid(
         columns: (1fr, auto),
         footer-line.join("  ·  "),
-        [Seite #counter(page).display() von #counter(page).final().first()],
+        // Seitenzahlen erst ab zwei Seiten, etwa mit Tätigkeitsnachweis
+        if counter(page).final().first() > 1 [Seite #counter(page).display() von #counter(page).final().first()],
       )
     },
   )
