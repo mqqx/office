@@ -1,0 +1,364 @@
+import { addDays, formatMonth, monthOf, monthPeriod, nextPeriod, today } from '#lib/days.ts';
+import {
+	nextInstalment,
+	nextNumber,
+	resolveItems,
+	totals,
+	type Item,
+	type Status,
+	type Tax
+} from '#lib/invoice.ts';
+import { getClient, type Client } from './clients.ts';
+import type { Db } from './db.ts';
+import { getIssuer, getNextNumber, setNextNumber, type Issuer } from './settings.ts';
+import { timeForInvoice, type TimeEntry } from './time.ts';
+
+export interface Invoice {
+	id: number;
+	clientId: number;
+	clientName: string;
+	number: string | null;
+	status: Status;
+	date: string;
+	periodFrom: string | null;
+	periodTo: string | null;
+	title: string | null;
+	intro: string | null;
+	note: string | null;
+	tax: Tax;
+	vatRate: number;
+	dueDays: number;
+	attachTimesheet: boolean;
+	items: Item[];
+	net: number;
+	gross: number;
+	issuedAt: string | null;
+	paidOn: string | null;
+}
+
+export type DraftInput = Pick<
+	Invoice,
+	| 'date'
+	| 'periodFrom'
+	| 'periodTo'
+	| 'title'
+	| 'intro'
+	| 'note'
+	| 'tax'
+	| 'vatRate'
+	| 'dueDays'
+	| 'attachTimesheet'
+	| 'items'
+>;
+
+export class NotADraft extends Error {}
+export class MissingIssuer extends Error {}
+
+const SELECT = `SELECT i.id, i.client_id AS clientId, c.name AS clientName, i.number, i.status,
+	i.date, i.period_from AS periodFrom, i.period_to AS periodTo, i.title, i.intro, i.note, i.tax,
+	i.vat_rate AS vatRate, i.due_days AS dueDays, i.attach_timesheet AS attachTimesheet, i.items,
+	i.net, i.gross, i.issued_at AS issuedAt, i.paid_on AS paidOn
+	FROM invoice i JOIN client c ON c.id = i.client_id`;
+
+const toInvoice = (row: Record<string, unknown>) =>
+	({
+		...row,
+		attachTimesheet: row.attachTimesheet === 1,
+		items: JSON.parse(row.items as string)
+	}) as unknown as Invoice;
+
+export function listInvoices(db: Db): Invoice[] {
+	return db
+		.prepare(`${SELECT} ORDER BY i.status = 'draft' DESC, i.date DESC, i.number DESC`)
+		.all()
+		.map(toInvoice);
+}
+
+export function getInvoice(db: Db, id: number): Invoice | null {
+	const row = db.prepare(`${SELECT} WHERE i.id = ?`).get(id);
+	return row ? toInvoice(row) : null;
+}
+
+/** The hours an invoice bills: those tracked for its client in its period */
+export function invoiceTime(db: Db, invoice: Invoice): TimeEntry[] {
+	if (!invoice.periodFrom || !invoice.periodTo) return [];
+	if (!invoice.items.some((item) => item.fromTime)) return [];
+	return timeForInvoice(db, invoice.clientId, invoice.periodFrom, invoice.periodTo, invoice.id);
+}
+
+/** A new draft for this month, with the client's hourly rate as a first position */
+export function createDraft(db: Db, client: Client): number {
+	const period = monthPeriod(monthOf(today()));
+	const items: Item[] = client.hourlyRate
+		? [
+				{
+					description: 'Softwareentwicklung',
+					quantity: 0,
+					unit: 'Std.',
+					price: client.hourlyRate,
+					fromTime: true
+				}
+			]
+		: [];
+	return insertDraft(db, client.id, {
+		date: period.to,
+		periodFrom: period.from,
+		periodTo: period.to,
+		title: null,
+		intro: null,
+		note: null,
+		tax: client.tax,
+		vatRate: client.vatRate,
+		dueDays: client.dueDays,
+		attachTimesheet: true,
+		items
+	});
+}
+
+function insertDraft(db: Db, clientId: number, input: DraftInput): number {
+	const { lastInsertRowid } = db
+		.prepare(
+			`INSERT INTO invoice (client_id, date, period_from, period_to, title, intro, note, tax,
+				vat_rate, due_days, attach_timesheet, items) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		)
+		.run(
+			clientId,
+			input.date,
+			input.periodFrom,
+			input.periodTo,
+			input.title,
+			input.intro,
+			input.note,
+			input.tax,
+			input.vatRate,
+			input.dueDays,
+			input.attachTimesheet ? 1 : 0,
+			JSON.stringify(input.items)
+		);
+	const id = Number(lastInsertRowid);
+	refreshTotals(db, id);
+	return id;
+}
+
+export function updateDraft(db: Db, id: number, input: DraftInput) {
+	const { changes } = db
+		.prepare(
+			`UPDATE invoice SET date = ?, period_from = ?, period_to = ?, title = ?, intro = ?, note = ?,
+				tax = ?, vat_rate = ?, due_days = ?, attach_timesheet = ?, items = ?
+			 WHERE id = ? AND status = 'draft'`
+		)
+		.run(
+			input.date,
+			input.periodFrom,
+			input.periodTo,
+			input.title,
+			input.intro,
+			input.note,
+			input.tax,
+			input.vatRate,
+			input.dueDays,
+			input.attachTimesheet ? 1 : 0,
+			JSON.stringify(input.items),
+			id
+		);
+	if (!changes) throw new NotADraft();
+	refreshTotals(db, id);
+}
+
+/**
+ * Keeps a draft's stored amounts in step with its tracked hours, so lists can show them
+ * without working them out again. Issued invoices keep the amounts they were issued with.
+ */
+export function refreshTotals(db: Db, id: number) {
+	const invoice = getInvoice(db, id);
+	if (!invoice || invoice.status !== 'draft') return;
+	const hours = invoiceTime(db, invoice).reduce((sum, e) => sum + e.hours, 0);
+	const { net, gross } = totals(resolveItems(invoice.items, hours), invoice.tax, invoice.vatRate);
+	db.prepare('UPDATE invoice SET net = ?, gross = ? WHERE id = ?').run(net, gross, id);
+}
+
+export function deleteDraft(db: Db, id: number) {
+	db.prepare("DELETE FROM invoice WHERE id = ? AND status = 'draft'").run(id);
+}
+
+const compact = <T extends Record<string, unknown>>(value: T) =>
+	Object.fromEntries(
+		Object.entries(value).filter(([, v]) => v !== null && v !== undefined && v !== '')
+	);
+
+/** Everything the PDF shows, in the shape invoice/app.typ reads */
+export function pdfData(
+	issuer: Issuer,
+	client: Client,
+	invoice: Invoice,
+	time: TimeEntry[],
+	number: string | null
+) {
+	const hours = time.reduce((sum, e) => sum + e.hours, 0);
+	return {
+		issuer: compact({
+			name: issuer.name,
+			address: issuer.address,
+			'tax-id-label': issuer.taxIdLabel,
+			'tax-id': issuer.taxId,
+			email: issuer.email,
+			website: issuer.website,
+			signature: issuer.signature,
+			bank: issuer.bank
+		}),
+		invoice: compact({
+			draft: number === null,
+			number: number ?? 'Entwurf',
+			date: invoice.date,
+			period:
+				invoice.periodFrom && invoice.periodTo
+					? { from: invoice.periodFrom, to: invoice.periodTo }
+					: null,
+			title: invoice.title,
+			intro: invoice.intro,
+			note: invoice.note,
+			'due-days': invoice.dueDays,
+			tax: invoice.tax,
+			'vat-rate': invoice.vatRate,
+			client: compact({
+				number: client.number,
+				name: client.name,
+				address: client.address
+					.split('\n')
+					.map((l) => l.trim())
+					.filter(Boolean),
+				'vat-id': client.vatId
+			}),
+			items: resolveItems(invoice.items, hours).map((item) =>
+				compact({
+					description: item.description,
+					detail: item.detail,
+					quantity: item.quantity,
+					unit: item.unit,
+					price: item.price
+				})
+			),
+			timesheet:
+				invoice.attachTimesheet && time.length
+					? time.map((e) => ({ date: e.day, hours: e.hours, description: e.description }))
+					: null
+		})
+	};
+}
+
+/** What a draft would look like right now, marked as a draft */
+export function draftPdfData(db: Db, invoice: Invoice) {
+	const issuer = getIssuer(db);
+	if (!issuer) throw new MissingIssuer();
+	const client = getClient(db, invoice.clientId)!;
+	return pdfData(issuer, client, invoice, invoiceTime(db, invoice), null);
+}
+
+/**
+ * Turns a draft into an invoice: the next number, the PDF rendered once and kept, the data
+ * behind it frozen, and the tracked hours marked as billed by it.
+ */
+export async function issue(
+	db: Db,
+	id: number,
+	render: (data: unknown) => Promise<Uint8Array>
+): Promise<string> {
+	const invoice = getInvoice(db, id);
+	if (!invoice || invoice.status !== 'draft') throw new NotADraft();
+	const issuer = getIssuer(db);
+	if (!issuer) throw new MissingIssuer();
+	const client = getClient(db, invoice.clientId)!;
+	const time = invoiceTime(db, invoice);
+	const number = getNextNumber(db);
+	const data = pdfData(issuer, client, invoice, time, number);
+	const pdf = await render(data);
+	const hours = time.reduce((sum, e) => sum + e.hours, 0);
+	const { net, gross } = totals(resolveItems(invoice.items, hours), invoice.tax, invoice.vatRate);
+
+	db.exec('BEGIN');
+	try {
+		const { changes } = db
+			.prepare(
+				`UPDATE invoice SET status = 'issued', number = ?, snapshot = ?, pdf = ?, net = ?, gross = ?,
+					issued_at = datetime('now') WHERE id = ? AND status = 'draft'`
+			)
+			.run(number, JSON.stringify(data), pdf, net, gross, id);
+		if (!changes) throw new NotADraft();
+		const bill = db.prepare(
+			'UPDATE time_entry SET invoice_id = ? WHERE id = ? AND invoice_id IS NULL'
+		);
+		for (const entry of time) bill.run(id, entry.id);
+		setNextNumber(db, nextNumber(number));
+		db.exec('COMMIT');
+	} catch (e) {
+		db.exec('ROLLBACK');
+		throw e;
+	}
+	return number;
+}
+
+export function issuedPdf(db: Db, id: number): Uint8Array | null {
+	const row = db.prepare('SELECT pdf FROM invoice WHERE id = ? AND pdf IS NOT NULL').get(id) as
+		{ pdf: Uint8Array } | undefined;
+	return row?.pdf ?? null;
+}
+
+export function markPaid(db: Db, id: number, day: string | null) {
+	db.prepare(
+		`UPDATE invoice SET status = CASE WHEN ? IS NULL THEN 'issued' ELSE 'paid' END, paid_on = ?
+		 WHERE id = ? AND status IN ('issued', 'paid')`
+	).run(day, day, id);
+}
+
+/**
+ * Voids an issued invoice. It keeps its number, so the series has no gaps, and its hours
+ * become billable again.
+ */
+export function cancel(db: Db, id: number) {
+	db.exec('BEGIN');
+	try {
+		db.prepare("UPDATE invoice SET status = 'cancelled' WHERE id = ? AND status = 'issued'").run(
+			id
+		);
+		db.prepare('UPDATE time_entry SET invoice_id = NULL WHERE invoice_id = ?').run(id);
+		db.exec('COMMIT');
+	} catch (e) {
+		db.exec('ROLLBACK');
+		throw e;
+	}
+}
+
+/** Next month's draft from this invoice: period moved on, instalments counted on */
+export function duplicate(db: Db, id: number): number {
+	const source = getInvoice(db, id)!;
+	const period =
+		source.periodFrom && source.periodTo
+			? nextPeriod({ from: source.periodFrom, to: source.periodTo })
+			: null;
+	const shiftedTitle =
+		source.title && period && source.periodFrom
+			? source.title.replace(
+					formatMonth(monthOf(source.periodFrom)),
+					formatMonth(monthOf(period.from))
+				)
+			: source.title;
+	return insertDraft(db, source.clientId, {
+		date: period?.to ?? today(),
+		periodFrom: period?.from ?? null,
+		periodTo: period?.to ?? null,
+		title: shiftedTitle ? nextInstalment(shiftedTitle) : null,
+		intro: source.intro,
+		note: source.note,
+		tax: source.tax,
+		vatRate: source.vatRate,
+		dueDays: source.dueDays,
+		attachTimesheet: source.attachTimesheet,
+		items: source.items.map((item) => ({
+			...item,
+			description: nextInstalment(item.description),
+			detail: item.detail ? nextInstalment(item.detail) : item.detail
+		}))
+	});
+}
+
+export const dueDate = (invoice: Invoice) => addDays(invoice.date, invoice.dueDays);

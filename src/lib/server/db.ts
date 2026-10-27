@@ -1,0 +1,107 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+/**
+ * Schema history. Each entry runs once, in order, tracked by `PRAGMA user_version`;
+ * never edit a migration that has shipped — append a new one.
+ *
+ * Days are YYYY-MM-DD, amounts are euros as REAL and always rounded to cents where they
+ * are computed (src/lib/money.ts). An invoice is a draft until it is issued: issuing gives
+ * it the next number, freezes everything the PDF shows into `snapshot` and keeps the PDF
+ * itself, so later edits to the client or the settings never change an issued invoice.
+ */
+const MIGRATIONS = [
+	`
+	CREATE TABLE setting (
+		key TEXT PRIMARY KEY,
+		value TEXT NOT NULL
+	);
+
+	CREATE TABLE client (
+		id INTEGER PRIMARY KEY,
+		number TEXT NOT NULL UNIQUE,
+		name TEXT NOT NULL,
+		address TEXT NOT NULL,
+		vat_id TEXT,
+		hourly_rate REAL,
+		tax TEXT NOT NULL DEFAULT 'reverse-charge' CHECK (tax IN ('reverse-charge', 'vat', 'none')),
+		vat_rate REAL NOT NULL DEFAULT 19,
+		due_days INTEGER NOT NULL DEFAULT 14,
+		archived INTEGER NOT NULL DEFAULT 0,
+		created_at TEXT NOT NULL DEFAULT (datetime('now'))
+	);
+
+	CREATE TABLE invoice (
+		id INTEGER PRIMARY KEY,
+		client_id INTEGER NOT NULL REFERENCES client(id),
+		number TEXT UNIQUE,
+		status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'issued', 'paid', 'cancelled')),
+		date TEXT NOT NULL,
+		period_from TEXT,
+		period_to TEXT,
+		title TEXT,
+		intro TEXT,
+		note TEXT,
+		tax TEXT NOT NULL CHECK (tax IN ('reverse-charge', 'vat', 'none')),
+		vat_rate REAL NOT NULL,
+		due_days INTEGER NOT NULL,
+		attach_timesheet INTEGER NOT NULL DEFAULT 1,
+		items TEXT NOT NULL DEFAULT '[]',
+		net REAL NOT NULL DEFAULT 0,
+		gross REAL NOT NULL DEFAULT 0,
+		snapshot TEXT,
+		pdf BLOB,
+		issued_at TEXT,
+		paid_on TEXT,
+		created_at TEXT NOT NULL DEFAULT (datetime('now')),
+		CHECK ((status = 'draft') = (number IS NULL))
+	);
+	CREATE INDEX invoice_client ON invoice(client_id);
+
+	CREATE TABLE time_entry (
+		id INTEGER PRIMARY KEY,
+		client_id INTEGER NOT NULL REFERENCES client(id),
+		day TEXT NOT NULL,
+		hours REAL NOT NULL CHECK (hours > 0),
+		description TEXT NOT NULL,
+		invoice_id INTEGER REFERENCES invoice(id),
+		created_at TEXT NOT NULL DEFAULT (datetime('now'))
+	);
+	CREATE INDEX time_entry_client_day ON time_entry(client_id, day);
+	`
+];
+
+export type Db = DatabaseSync;
+
+export function openDb(path: string): Db {
+	const db = new DatabaseSync(path);
+	db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+	migrate(db);
+	return db;
+}
+
+function migrate(db: Db) {
+	const { user_version } = db.prepare('PRAGMA user_version').get() as { user_version: number };
+	for (let version = user_version; version < MIGRATIONS.length; version++) {
+		db.exec('BEGIN');
+		try {
+			db.exec(MIGRATIONS[version]);
+			db.exec(`PRAGMA user_version = ${version + 1}`);
+			db.exec('COMMIT');
+		} catch (e) {
+			db.exec('ROLLBACK');
+			throw e;
+		}
+	}
+}
+
+let instance: Db | undefined;
+
+export function getDb(dataDir: string): Db {
+	if (!instance) {
+		mkdirSync(dataDir, { recursive: true });
+		instance = openDb(join(dataDir, 'office.db'));
+	}
+	return instance;
+}

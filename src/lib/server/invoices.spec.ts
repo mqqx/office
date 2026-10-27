@@ -1,0 +1,146 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createClient, getClient } from './clients.ts';
+import { openDb, type Db } from './db.ts';
+import {
+	cancel,
+	createDraft,
+	duplicate,
+	getInvoice,
+	issue,
+	MissingIssuer,
+	NotADraft,
+	updateDraft
+} from './invoices.ts';
+import { getNextNumber, saveIssuer, setNextNumber } from './settings.ts';
+import { addTime, listTime } from './time.ts';
+
+let db: Db;
+let clientId: number;
+const rendered: unknown[] = [];
+const render = async (data: unknown) => {
+	rendered.push(data);
+	return new Uint8Array([37, 80, 68, 70]);
+};
+
+beforeEach(() => {
+	db = openDb(':memory:');
+	rendered.length = 0;
+	saveIssuer(db, {
+		name: 'Example Dev LLC',
+		address: ['100 Example Street', 'Springfield'],
+		taxIdLabel: 'EIN (US)',
+		taxId: '00-0000000',
+		bank: [{ label: 'Bevorzugt', holder: 'Example Dev LLC', iban: 'DE00', bic: 'X', bank: 'Y' }]
+	});
+	setNextNumber(db, '900001');
+	clientId = createClient(db, {
+		number: '10001',
+		name: 'Muster Software GmbH',
+		address: 'Musterstraße 1\n12345 Musterstadt',
+		vatId: 'DE000000000',
+		hourlyRate: 60,
+		tax: 'reverse-charge',
+		vatRate: 19,
+		dueDays: 14
+	});
+});
+
+function octoberDraft(): number {
+	const id = createDraft(db, getClient(db, clientId)!);
+	const draft = getInvoice(db, id)!;
+	updateDraft(db, id, {
+		...draft,
+		date: '2026-10-31',
+		periodFrom: '2026-10-01',
+		periodTo: '2026-10-31'
+	});
+	return id;
+}
+
+describe('issuing', () => {
+	it('shouldBillTrackedHoursOfThePeriod_whenIssued', async () => {
+		addTime(db, { clientId, day: '2026-10-02', hours: 7.25, description: 'API' });
+		addTime(db, { clientId, day: '2026-10-20', hours: 0.5, description: 'Review' });
+		addTime(db, { clientId, day: '2026-11-01', hours: 3, description: 'Next month' });
+		const id = octoberDraft();
+
+		const number = await issue(db, id, render);
+
+		const invoice = getInvoice(db, id)!;
+		expect(number).toBe('900001');
+		expect(invoice.status).toBe('issued');
+		expect(invoice.gross).toBe(465);
+		expect(getNextNumber(db)).toBe('900002');
+		const billed = listTime(db, '2026-10-01', '2026-11-30').map((e) => e.invoiceNumber);
+		expect(billed).toEqual(['900001', '900001', null]);
+	});
+
+	it('shouldNotBillHoursTwice_whenSecondInvoiceCoversSamePeriod', async () => {
+		addTime(db, { clientId, day: '2026-10-02', hours: 4, description: 'API' });
+		await issue(db, octoberDraft(), render);
+		const second = octoberDraft();
+
+		expect(getInvoice(db, second)!.gross).toBe(0);
+	});
+
+	it('shouldRefuseEdits_whenInvoiceIsIssued', async () => {
+		const id = octoberDraft();
+		await issue(db, id, render);
+
+		expect(() => updateDraft(db, id, getInvoice(db, id)!)).toThrow(NotADraft);
+	});
+
+	it('shouldLeaveDraftUntouched_whenRenderingFails', async () => {
+		const id = octoberDraft();
+
+		await expect(issue(db, id, () => Promise.reject(new Error('typst')))).rejects.toThrow('typst');
+		expect(getInvoice(db, id)!.status).toBe('draft');
+		expect(getNextNumber(db)).toBe('900001');
+	});
+
+	it('shouldRefuse_whenIssuerIsMissing', async () => {
+		db.exec("DELETE FROM setting WHERE key = 'issuer'");
+
+		await expect(issue(db, octoberDraft(), render)).rejects.toThrow(MissingIssuer);
+	});
+
+	it('shouldFreeHoursAndKeepNumber_whenCancelled', async () => {
+		addTime(db, { clientId, day: '2026-10-02', hours: 4, description: 'API' });
+		const id = octoberDraft();
+		await issue(db, id, render);
+
+		cancel(db, id);
+
+		expect(getInvoice(db, id)!.number).toBe('900001');
+		expect(listTime(db, '2026-10-01', '2026-10-31')[0].invoiceId).toBeNull();
+	});
+});
+
+describe('duplicate', () => {
+	it('shouldShiftPeriodAndCountInstalment_whenDuplicatingMonthlyFee', () => {
+		const id = octoberDraft();
+		updateDraft(db, id, {
+			...getInvoice(db, id)!,
+			items: [
+				{
+					description: 'Betrieb und Support',
+					detail: 'Monat 3 von 24',
+					quantity: 1,
+					unit: 'Monat',
+					price: 210
+				}
+			]
+		});
+
+		const copy = getInvoice(db, duplicate(db, id))!;
+
+		expect(copy.status).toBe('draft');
+		expect([copy.periodFrom, copy.periodTo, copy.date]).toEqual([
+			'2026-11-01',
+			'2026-11-30',
+			'2026-11-30'
+		]);
+		expect(copy.items[0].detail).toBe('Monat 4 von 24');
+		expect(copy.gross).toBe(210);
+	});
+});

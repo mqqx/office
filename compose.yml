@@ -1,0 +1,34 @@
+# Joins the shared Traefik stack on the VPS (see ../infra/README.md, "How a service joins").
+services:
+  office:
+    # Pinned deliberately: no :latest, so a pull can never move the deployment to a
+    # different build. To deploy or roll back, change this tag and run
+    # `docker compose pull && docker compose up -d`.
+    image: ghcr.io/mqqx/office:0.0.0
+    container_name: office
+    restart: unless-stopped
+    env_file: office.env
+    environment:
+      # Traefik terminates TLS; without these the app thinks it is served over plain
+      # http on its container address, and refuses its own form posts as cross-site
+      PROTOCOL_HEADER: x-forwarded-proto
+      HOST_HEADER: x-forwarded-host
+    # Node idles around 60–90 MB; typst takes another ~50 MB for the moment it sets a PDF
+    mem_limit: 256m
+    volumes:
+      # SQLite lives on the host — single instance only, the app is the sole writer.
+      # It holds every issued PDF too, so backing up this one file backs up all invoices
+      - ./data:/data
+    networks:
+      - traefik
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.office.rule=Host(`office.hmmr.dev`)
+      - traefik.http.routers.office.entrypoints=websecure
+      # Plain TLS, no certresolver: the Cloudflare Origin CA cert matches by SNI
+      - traefik.http.routers.office.tls=true
+      - traefik.http.services.office.loadbalancer.server.port=3000
+
+networks:
+  traefik:
+    external: true

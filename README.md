@@ -1,0 +1,75 @@
+# office
+
+Rechnungen, Zeiterfassung und (später) etwas Buchhaltung unter `office.hmmr.dev`. Die PDFs setzt
+[Typst](https://typst.app) mit einer Vorlage (`invoice/template.typ`), die App und Kommandozeile
+gemeinsam nutzen.
+
+## App
+
+SvelteKit + SQLite (`node:sqlite`), hinter Cloudflare Access, gebaut wie `../travel`.
+
+- **Einstellungen:** Absender, Bankverbindungen, nächste Rechnungsnummer
+- **Kunden:** Kundennummer, Anschrift, USt-IdNr., Stundensatz, Steuerart, Zahlungsziel
+- **Zeiten:** Stunden pro Kunde und Tag erfassen
+- **Rechnungen:** Entwurf mit PDF-Vorschau → _Ausstellen_ (nächste Nummer, Inhalt und PDF werden
+  eingefroren, erfasste Stunden des Zeitraums gelten als abgerechnet) → _bezahlt_. Stornieren lässt
+  die Nummer stehen und gibt die Stunden wieder frei. _Für Folgemonat kopieren_ schiebt den
+  Zeitraum weiter und zählt „Monat 3 von 24“ auf „Monat 4 von 24“.
+
+Ausgestellte PDFs liegen in der Datenbank. Wer `data/office.db` sichert, sichert alle Rechnungen.
+
+```bash
+npm install
+npm run dev          # http://localhost:5173, meldet sich als DEV_USER aus .env an
+npm test && npm run check && npm run lint
+```
+
+Lokal braucht es `typst` im PATH (`brew install typst`); das Image bringt eine gepinnte Version mit.
+
+## Release
+
+```bash
+cp .env.example office.env   # Cloudflare-Access-Werte eintragen
+ops/release.sh 0.1.0         # Checks, Image, Tag, Deploy nach /opt/office
+# einmalig stattdessen: ops/first-deploy.sh (office.env, Release, Backup-Cron)
+```
+
+Voraussetzungen auf Seiten der Infrastruktur stehen in `../infra/README.md`
+(DNS-Eintrag über Cloudflare, Access-Application, Offsite-Backup).
+
+## Kommandozeile
+
+Ohne App, direkt aus einer TOML-Datei:
+
+## Vertraulichkeit
+
+Der Code ist generisch. **Echte Daten liegen nie im Repo:** `data/` (Datenbank, Absender, Rechnungen) und
+`out/` (PDFs) sind per `.gitignore` ausgeschlossen. `examples/` enthält nur Dummy-Daten.
+
+### Setup
+
+```bash
+mkdir -p data && cp examples/issuer.toml data/issuer.toml   # dann mit echten Werten füllen
+```
+
+### Rechnung erstellen
+
+```bash
+cp examples/stunden.toml data/2026/900001.toml   # Nummer, Datum, Zeitraum, Positionen anpassen
+./rechnung.sh data/2026/900001.toml              # -> out/900001.pdf
+./rechnung.sh examples/stunden.toml examples/issuer.toml   # Beispiel mit Dummy-Absender
+```
+
+### Rechnungsdatei
+
+- `tax`: `reverse-charge` (§ 13b, Standard), `vat` (mit `vat-rate`, Standard 19) oder `none`
+- `period`: Leistungszeitraum; daraus entsteht auch der Titel („Rechnung Oktober 2026“), außer `title` ist gesetzt
+- `[[items]]`: `description`, optional `detail` (zweite Zeile), `quantity`, `unit`, `price`.
+  Ohne `quantity` werden die Stunden aus `[[timesheet]]` summiert.
+- `[[timesheet]]`: `date`, `hours`, `description` — erscheint als Anlage „Tätigkeitsnachweis“
+- optional: `due-days` (Standard 14), `intro`, `note`, `currency`
+
+Beispiele: `examples/stunden.toml` (Stunden mit Nachweis), `examples/pauschale.toml` (Monatspauschale).
+
+Schrift: [Inter](https://rsms.me/inter/) liegt unter `fonts/` (SIL Open Font License), damit das
+PDF überall gleich aussieht, auch später im Container.

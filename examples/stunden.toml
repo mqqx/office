@@ -1,0 +1,51 @@
+# Stundenabrechnung mit Tätigkeitsnachweis. Ohne quantity zählt die Position die Stunden
+# aus [[timesheet]] zusammen.
+number = "900001"
+date = 2026-10-31
+period = { from = 2026-10-01, to = 2026-10-31 }
+due-days = 14
+tax = "reverse-charge"   # reverse-charge | vat | none
+
+[client]
+number = "10001"
+name = "Muster Software GmbH"
+address = ["Musterstraße 1", "12345 Musterstadt"]
+vat-id = "DE000000000"
+
+[[items]]
+description = "Softwareentwicklung"
+unit = "Std."
+price = 60.00
+
+[[timesheet]]
+date = 2026-10-01
+hours = 6.5
+description = "Schnittstelle zum Buchungssystem: Datenmodell und erste Endpunkte"
+[[timesheet]]
+date = 2026-10-02
+hours = 7.25
+description = "Schnittstelle zum Buchungssystem: Fehlerbehandlung, Tests"
+[[timesheet]]
+date = 2026-10-07
+hours = 8
+description = "Code-Review und Abstimmung mit dem Team"
+[[timesheet]]
+date = 2026-10-09
+hours = 5.5
+description = "Deployment-Pipeline überarbeitet"
+[[timesheet]]
+date = 2026-10-14
+hours = 7.75
+description = "Performance-Analyse Suchfunktion, Indizes ergänzt"
+[[timesheet]]
+date = 2026-10-16
+hours = 6
+description = "Benutzerverwaltung: Rollen und Berechtigungen"
+[[timesheet]]
+date = 2026-10-21
+hours = 8.5
+description = "Benutzerverwaltung: Oberfläche und Tests"
+[[timesheet]]
+date = 2026-10-28
+hours = 8.25
+description = "Fehlerbehebungen aus dem Testsystem, Release vorbereitet"

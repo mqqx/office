@@ -1,0 +1,23 @@
+# Absenderdaten (Dummy). Die echten liegen in data/issuer.toml, das nicht ins Repo kommt.
+name = "Example Dev LLC"
+address = ["100 Example Street", "Suite 1", "Springfield, FL 00000, USA"]
+tax-id-label = "EIN (US)"
+tax-id = "00-0000000"
+email = "billing@example.com"
+website = "example.com"
+signature = "Tom Tester"
+# logo = "/data/logo.svg"
+
+[[bank]]
+label = "Bevorzugt"
+holder = "Example Dev LLC"
+iban = "BE00 0000 0000 0000"
+bic = "EXAMPLEBXXX"
+bank = "Example Bank SA"
+
+[[bank]]
+label = "Alternativ"
+holder = "Example Dev LLC"
+iban = "DE00 0000 0000 0000 0000 00"
+bic = "EXAMPLEDEXX"
+bank = "Muster Bank AG"

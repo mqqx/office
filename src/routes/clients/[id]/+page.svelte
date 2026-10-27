@@ -1,0 +1,72 @@
+<script lang="ts">
+	import { enhance } from '$app/forms';
+	import { TAX_LABELS, TAXES } from '#lib/invoice.ts';
+	import type { PageProps } from './$types';
+
+	let { data, form }: PageProps = $props();
+
+	const client = $derived(data.client);
+	const de = (n: number | null | undefined) => (n == null ? '' : String(n).replace('.', ','));
+</script>
+
+<h1>{client ? client.name : 'Neuer Kunde'}</h1>
+
+<form class="card" method="POST" use:enhance>
+	<div class="fields">
+		<label>Kundennummer <input name="number" value={data.suggestedNumber} required /></label>
+		<label>Name <input name="name" value={client?.name ?? ''} required /></label>
+		<label>USt-IdNr. <input name="vatId" value={client?.vatId ?? ''} placeholder="DE…" /></label>
+	</div>
+	<label class="address">
+		Anschrift (ohne Name, eine Zeile pro Zeile)
+		<textarea name="address" rows="3" required>{client?.address ?? ''}</textarea>
+	</label>
+
+	<h2>Abrechnung</h2>
+	<div class="fields">
+		<label>
+			Stundensatz (€)
+			<input name="hourlyRate" value={de(client?.hourlyRate)} inputmode="decimal" />
+		</label>
+		<label>
+			Umsatzsteuer
+			<select name="tax">
+				{#each TAXES as tax (tax)}
+					<option value={tax} selected={(client?.tax ?? 'reverse-charge') === tax}>
+						{TAX_LABELS[tax]}
+					</option>
+				{/each}
+			</select>
+		</label>
+		<label>
+			Steuersatz (%)
+			<input name="vatRate" value={de(client?.vatRate ?? 19)} inputmode="decimal" />
+		</label>
+		<label>
+			Zahlungsziel (Tage)
+			<input name="dueDays" type="number" min="0" value={client?.dueDays ?? 14} />
+		</label>
+	</div>
+
+	{#if client}
+		<label class="inline archive">
+			<input type="checkbox" name="archived" checked={client.archived} /> Archiviert (nicht mehr in Auswahllisten)
+		</label>
+	{/if}
+
+	{#if form?.problem}<p class="error">{form.problem}</p>{/if}
+	<div class="actions">
+		<button>Speichern</button>
+		<a class="button secondary" href="/clients">Abbrechen</a>
+	</div>
+</form>
+
+<style>
+	form {
+		max-width: 52rem;
+	}
+	.address,
+	.archive {
+		margin-top: 0.85rem;
+	}
+</style>

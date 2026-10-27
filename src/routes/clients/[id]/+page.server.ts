@@ -1,0 +1,47 @@
+import { isTax } from '#lib/invoice.ts';
+import { db } from '#lib/server/app.ts';
+import {
+	createClient,
+	getClient,
+	suggestClientNumber,
+	updateClient,
+	type ClientInput
+} from '#lib/server/clients.ts';
+import { amount, optionalText, text } from '#lib/server/forms.ts';
+import { error, fail, redirect } from '@sveltejs/kit';
+import type { Actions, PageServerLoad } from './$types';
+
+export const load: PageServerLoad = ({ params }) => {
+	if (params.id === 'new') return { client: null, suggestedNumber: suggestClientNumber(db()) };
+	const client = getClient(db(), Number(params.id));
+	if (!client) error(404, 'Kunde nicht gefunden');
+	return { client, suggestedNumber: client.number };
+};
+
+export const actions: Actions = {
+	default: async ({ params, request }) => {
+		const form = await request.formData();
+		const tax = text(form, 'tax');
+		const input: ClientInput = {
+			number: text(form, 'number'),
+			name: text(form, 'name'),
+			address: text(form, 'address'),
+			vatId: optionalText(form, 'vatId'),
+			hourlyRate: amount(form, 'hourlyRate'),
+			tax: isTax(tax) ? tax : 'reverse-charge',
+			vatRate: amount(form, 'vatRate') ?? 19,
+			dueDays: Number(text(form, 'dueDays')) || 14
+		};
+		if (!input.number || !input.name || !input.address)
+			return fail(400, { problem: 'Kundennummer, Name und Anschrift sind Pflicht.' });
+		try {
+			if (params.id === 'new') createClient(db(), input);
+			else updateClient(db(), Number(params.id), { ...input, archived: form.has('archived') });
+		} catch (e) {
+			if (String(e).includes('UNIQUE'))
+				return fail(409, { problem: `Kundennummer ${input.number} ist schon vergeben.` });
+			throw e;
+		}
+		redirect(303, '/clients');
+	}
+};
