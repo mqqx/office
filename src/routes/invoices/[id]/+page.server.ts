@@ -2,7 +2,9 @@ import { today } from '#lib/days.ts';
 import { isTax, type Item } from '#lib/invoice.ts';
 import { db } from '#lib/server/app.ts';
 import { getClient } from '#lib/server/clients.ts';
+import { selectionFromForm } from '#lib/banks.ts';
 import { amount, isDay, optionalText, text } from '#lib/server/forms.ts';
+import { getIssuer } from '#lib/server/settings.ts';
 import {
 	cancel,
 	deleteDraft,
@@ -27,6 +29,7 @@ export const load: PageServerLoad = ({ params }) => {
 	return {
 		invoice,
 		client: getClient(db(), invoice.clientId)!,
+		banks: getIssuer(db())?.bank ?? [],
 		time: invoice.status === 'draft' ? invoiceTime(db(), invoice) : [],
 		due: dueDate(invoice),
 		today: today(),
@@ -65,6 +68,8 @@ function parseDraft(form: FormData): DraftInput | string {
 	if (periodFrom && periodTo && periodFrom > periodTo)
 		return 'Der Leistungszeitraum endet vor seinem Beginn.';
 	if (!items) return 'Positionen konnten nicht gelesen werden.';
+	const banks = selectionFromForm(form, getIssuer(db())?.bank ?? []);
+	if (banks?.length === 0) return 'Mindestens eine Bankverbindung auswählen.';
 	if (items.some((i) => i.fromTime) && !periodFrom)
 		return 'Positionen nach erfassten Stunden brauchen einen Leistungszeitraum.';
 	return {
@@ -78,6 +83,7 @@ function parseDraft(form: FormData): DraftInput | string {
 		vatRate: amount(form, 'vatRate') ?? 19,
 		dueDays: Number(text(form, 'dueDays')) || 14,
 		attachTimesheet: form.has('attachTimesheet'),
+		banks,
 		items
 	};
 }

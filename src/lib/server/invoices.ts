@@ -1,3 +1,4 @@
+import { selectBanks, type BankSelection } from '#lib/banks.ts';
 import { addDays, formatMonth, monthOf, monthPeriod, nextPeriod, today } from '#lib/days.ts';
 import {
 	nextInstalment,
@@ -29,6 +30,7 @@ export interface Invoice {
 	vatRate: number;
 	dueDays: number;
 	attachTimesheet: boolean;
+	banks: BankSelection;
 	items: Item[];
 	net: number;
 	gross: number;
@@ -48,6 +50,7 @@ export type DraftInput = Pick<
 	| 'vatRate'
 	| 'dueDays'
 	| 'attachTimesheet'
+	| 'banks'
 	| 'items'
 >;
 
@@ -56,7 +59,7 @@ export class MissingIssuer extends Error {}
 
 const SELECT = `SELECT i.id, i.client_id AS clientId, c.name AS clientName, i.number, i.status,
 	i.date, i.period_from AS periodFrom, i.period_to AS periodTo, i.title, i.intro, i.note, i.tax,
-	i.vat_rate AS vatRate, i.due_days AS dueDays, i.attach_timesheet AS attachTimesheet, i.items,
+	i.vat_rate AS vatRate, i.due_days AS dueDays, i.attach_timesheet AS attachTimesheet, i.banks, i.items,
 	i.net, i.gross, i.issued_at AS issuedAt, i.paid_on AS paidOn
 	FROM invoice i JOIN client c ON c.id = i.client_id`;
 
@@ -64,6 +67,7 @@ const toInvoice = (row: Record<string, unknown>) =>
 	({
 		...row,
 		attachTimesheet: row.attachTimesheet === 1,
+		banks: row.banks ? JSON.parse(row.banks as string) : null,
 		items: JSON.parse(row.items as string)
 	}) as unknown as Invoice;
 
@@ -111,6 +115,7 @@ export function createDraft(db: Db, client: Client): number {
 		vatRate: client.vatRate,
 		dueDays: client.dueDays,
 		attachTimesheet: true,
+		banks: client.banks,
 		items
 	});
 }
@@ -119,7 +124,8 @@ function insertDraft(db: Db, clientId: number, input: DraftInput): number {
 	const { lastInsertRowid } = db
 		.prepare(
 			`INSERT INTO invoice (client_id, date, period_from, period_to, title, intro, note, tax,
-				vat_rate, due_days, attach_timesheet, items) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+				vat_rate, due_days, attach_timesheet, banks, items)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 		)
 		.run(
 			clientId,
@@ -133,6 +139,7 @@ function insertDraft(db: Db, clientId: number, input: DraftInput): number {
 			input.vatRate,
 			input.dueDays,
 			input.attachTimesheet ? 1 : 0,
+			input.banks && JSON.stringify(input.banks),
 			JSON.stringify(input.items)
 		);
 	const id = Number(lastInsertRowid);
@@ -144,7 +151,7 @@ export function updateDraft(db: Db, id: number, input: DraftInput) {
 	const { changes } = db
 		.prepare(
 			`UPDATE invoice SET date = ?, period_from = ?, period_to = ?, title = ?, intro = ?, note = ?,
-				tax = ?, vat_rate = ?, due_days = ?, attach_timesheet = ?, items = ?
+				tax = ?, vat_rate = ?, due_days = ?, attach_timesheet = ?, banks = ?, items = ?
 			 WHERE id = ? AND status = 'draft'`
 		)
 		.run(
@@ -158,6 +165,7 @@ export function updateDraft(db: Db, id: number, input: DraftInput) {
 			input.vatRate,
 			input.dueDays,
 			input.attachTimesheet ? 1 : 0,
+			input.banks && JSON.stringify(input.banks),
 			JSON.stringify(input.items),
 			id
 		);
@@ -204,7 +212,7 @@ export function pdfData(
 			email: issuer.email,
 			website: issuer.website,
 			signature: issuer.signature,
-			bank: issuer.bank
+			bank: selectBanks(issuer.bank, invoice.banks)
 		}),
 		invoice: compact({
 			draft: number === null,
@@ -353,6 +361,7 @@ export function duplicate(db: Db, id: number): number {
 		vatRate: source.vatRate,
 		dueDays: source.dueDays,
 		attachTimesheet: source.attachTimesheet,
+		banks: source.banks,
 		items: source.items.map((item) => ({
 			...item,
 			description: nextInstalment(item.description),

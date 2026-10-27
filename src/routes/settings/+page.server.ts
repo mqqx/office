@@ -25,8 +25,8 @@ export const actions: Actions = {
 		if (!/^\d+$/.test(nextNumber))
 			return fail(400, { problem: 'Die nächste Rechnungsnummer besteht nur aus Ziffern.' });
 
-		// Up to two bank accounts; one without an IBAN is left out
-		const bank: Bank[] = [0, 1]
+		// Up to four bank accounts; one without an IBAN is left out
+		const bank: Bank[] = [0, 1, 2, 3]
 			.map((i) => ({
 				label: text(form, `bank${i}.label`),
 				holder: text(form, `bank${i}.holder`),

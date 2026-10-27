@@ -195,18 +195,23 @@
   // Zahlung
   v(6pt)
   block(width: 100%, fill: tint, inset: 10pt, radius: 3pt, breakable: false, {
-    par[Bitte überweisen Sie den Gesamtbetrag von *#money(gross, currency)* bis zum *#date(due)* auf eines der folgenden Konten:]
-    v(4pt)
-    grid(
-      columns: (auto,) + issuer.bank.map(_ => 1fr),
-      column-gutter: 14pt,
-      row-gutter: 5pt,
-      [], ..issuer.bank.map(b => label(b.label)),
-      text(fill: muted, "Kontoinhaber"), ..issuer.bank.map(b => b.holder),
-      text(fill: muted, "IBAN"), ..issuer.bank.map(b => b.iban),
-      text(fill: muted, "BIC"), ..issuer.bank.map(b => b.bic),
-      text(fill: muted, "Bank"), ..issuer.bank.map(b => b.bank),
-    )
+    let banks = issuer.bank
+    par[Bitte überweisen Sie den Gesamtbetrag von *#money(gross, currency)* bis zum *#date(due)* #if banks.len() == 1 [auf folgendes Konto:] else [auf eines der folgenden Konten:]]
+    // Zwei Konten pro Zeile, damit auch lange IBANs bei drei oder vier Konten nicht umbrechen
+    for (row, group) in banks.chunks(2).enumerate() {
+      if row > 0 { v(8pt) } else { v(4pt) }
+      let cells(f) = group.map(f) + if group.len() < 2 { ([],) } else { () }
+      grid(
+        columns: (auto, 1fr, 1fr),
+        column-gutter: 14pt,
+        row-gutter: 5pt,
+        [], ..cells(b => label(b.label)),
+        text(fill: muted, "Kontoinhaber"), ..cells(b => b.holder),
+        text(fill: muted, "IBAN"), ..cells(b => b.iban),
+        text(fill: muted, "BIC"), ..cells(b => b.bic),
+        text(fill: muted, "Bank"), ..cells(b => b.bank),
+      )
+    }
     v(6pt)
     label[Verwendungszweck]
     linebreak()

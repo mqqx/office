@@ -4,6 +4,7 @@ import { openDb, type Db } from './db.ts';
 import {
 	cancel,
 	createDraft,
+	draftPdfData,
 	duplicate,
 	getInvoice,
 	issue,
@@ -30,7 +31,10 @@ beforeEach(() => {
 		address: ['100 Example Street', 'Springfield'],
 		taxIdLabel: 'EIN (US)',
 		taxId: '00-0000000',
-		bank: [{ label: 'Bevorzugt', holder: 'Example Dev LLC', iban: 'DE00', bic: 'X', bank: 'Y' }]
+		bank: [
+			{ label: 'Bevorzugt', holder: 'Example Dev LLC', iban: 'BE00 0000', bic: 'X', bank: 'Y' },
+			{ label: 'Alternativ', holder: 'Example Dev LLC', iban: 'DE00 0000', bic: 'Z', bank: 'W' }
+		]
 	});
 	setNextNumber(db, '900001');
 	clientId = createClient(db, {
@@ -41,7 +45,8 @@ beforeEach(() => {
 		hourlyRate: 60,
 		tax: 'reverse-charge',
 		vatRate: 19,
-		dueDays: 14
+		dueDays: 14,
+		banks: null
 	});
 });
 
@@ -142,5 +147,27 @@ describe('duplicate', () => {
 		]);
 		expect(copy.items[0].detail).toBe('Monat 4 von 24');
 		expect(copy.gross).toBe(210);
+	});
+});
+
+describe('bank accounts', () => {
+	const printedIbans = (id: number) =>
+		(draftPdfData(db, getInvoice(db, id)!).issuer.bank as { iban: string }[]).map((b) => b.iban);
+
+	it('shouldListAllAccounts_whenNothingWasChosen', () => {
+		expect(printedIbans(octoberDraft())).toEqual(['BE00 0000', 'DE00 0000']);
+	});
+
+	it('shouldStartWithClientsAccounts_whenDraftIsCreated', () => {
+		db.prepare('UPDATE client SET banks = ? WHERE id = ?').run('["DE000000"]', clientId);
+
+		expect(printedIbans(octoberDraft())).toEqual(['DE00 0000']);
+	});
+
+	it('shouldKeepInvoicesChoice_whenDuplicating', () => {
+		const id = octoberDraft();
+		updateDraft(db, id, { ...getInvoice(db, id)!, banks: ['BE000000'] });
+
+		expect(printedIbans(duplicate(db, id))).toEqual(['BE00 0000']);
 	});
 });

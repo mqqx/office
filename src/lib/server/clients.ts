@@ -1,3 +1,4 @@
+import type { BankSelection } from '#lib/banks.ts';
 import type { Tax } from '#lib/invoice.ts';
 import type { Db } from './db.ts';
 
@@ -12,16 +13,22 @@ export interface Client {
 	tax: Tax;
 	vatRate: number;
 	dueDays: number;
+	/** Bank accounts its invoices list by default */
+	banks: BankSelection;
 	archived: boolean;
 }
 
 export type ClientInput = Omit<Client, 'id' | 'archived'>;
 
 const COLUMNS = `id, number, name, address, vat_id AS vatId, hourly_rate AS hourlyRate, tax,
-	vat_rate AS vatRate, due_days AS dueDays, archived`;
+	vat_rate AS vatRate, due_days AS dueDays, banks, archived`;
 
 const toClient = (row: Record<string, unknown>) =>
-	({ ...row, archived: row.archived === 1 }) as unknown as Client;
+	({
+		...row,
+		banks: row.banks ? JSON.parse(row.banks as string) : null,
+		archived: row.archived === 1
+	}) as unknown as Client;
 
 export function listClients(db: Db, includeArchived = false): Client[] {
 	return db
@@ -48,8 +55,8 @@ export function suggestClientNumber(db: Db): string {
 export function createClient(db: Db, input: ClientInput): number {
 	const { lastInsertRowid } = db
 		.prepare(
-			`INSERT INTO client (number, name, address, vat_id, hourly_rate, tax, vat_rate, due_days)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+			`INSERT INTO client (number, name, address, vat_id, hourly_rate, tax, vat_rate, due_days, banks)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
 		)
 		.run(
 			input.number,
@@ -59,7 +66,8 @@ export function createClient(db: Db, input: ClientInput): number {
 			input.hourlyRate,
 			input.tax,
 			input.vatRate,
-			input.dueDays
+			input.dueDays,
+			input.banks && JSON.stringify(input.banks)
 		);
 	return Number(lastInsertRowid);
 }
@@ -67,7 +75,7 @@ export function createClient(db: Db, input: ClientInput): number {
 export function updateClient(db: Db, id: number, input: ClientInput & { archived: boolean }) {
 	db.prepare(
 		`UPDATE client SET number = ?, name = ?, address = ?, vat_id = ?, hourly_rate = ?, tax = ?,
-			vat_rate = ?, due_days = ?, archived = ? WHERE id = ?`
+			vat_rate = ?, due_days = ?, banks = ?, archived = ? WHERE id = ?`
 	).run(
 		input.number,
 		input.name,
@@ -77,6 +85,7 @@ export function updateClient(db: Db, id: number, input: ClientInput & { archived
 		input.tax,
 		input.vatRate,
 		input.dueDays,
+		input.banks && JSON.stringify(input.banks),
 		input.archived ? 1 : 0,
 		id
 	);

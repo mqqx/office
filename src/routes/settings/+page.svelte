@@ -35,8 +35,8 @@
 		<textarea name="address" rows="4">{issuer?.address.join('\n') ?? ''}</textarea>
 	</label>
 
-	{#each [0, 1] as i (i)}
-		<h2>{i === 0 ? 'Bankverbindung' : 'Zweite Bankverbindung (optional)'}</h2>
+	{#each [0, 1, 2, 3] as i (i)}
+		<h2>{i === 0 ? 'Bankverbindung' : `${i + 1}. Bankverbindung (optional)`}</h2>
 		<div class="fields">
 			<label>
 				Überschrift

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import BankChoice from '#lib/components/BankChoice.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import { formatDay, formatMonth, monthOf } from '#lib/days.ts';
 	import { resolveItems, TAX_LABELS, TAXES, totals, type Item, type Tax } from '#lib/invoice.ts';
@@ -200,6 +201,7 @@
 					<input type="checkbox" name="attachTimesheet" checked={invoice.attachTimesheet} />
 					Tätigkeitsnachweis anhängen (wenn Stunden abgerechnet werden)
 				</label>
+				<BankChoice banks={data.banks} selection={invoice.banks} />
 
 				<details>
 					<summary>Texte anpassen</summary>

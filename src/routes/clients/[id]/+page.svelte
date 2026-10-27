@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import BankChoice from '#lib/components/BankChoice.svelte';
 	import { TAX_LABELS, TAXES } from '#lib/invoice.ts';
 	import type { PageProps } from './$types';
 
@@ -47,6 +48,8 @@
 			<input name="dueDays" type="number" min="0" value={client?.dueDays ?? 14} />
 		</label>
 	</div>
+	<BankChoice banks={data.banks} selection={client?.banks ?? null} />
+	<p class="muted hint">Vorauswahl für neue Rechnungen; pro Rechnung lässt sie sich noch ändern.</p>
 
 	{#if client}
 		<label class="inline archive">
@@ -64,6 +67,10 @@
 <style>
 	form {
 		max-width: 52rem;
+	}
+	.hint {
+		font-size: 0.8rem;
+		margin: 0.35rem 0 0;
 	}
 	.address,
 	.archive {

@@ -69,6 +69,12 @@ const MIGRATIONS = [
 		created_at TEXT NOT NULL DEFAULT (datetime('now'))
 	);
 	CREATE INDEX time_entry_client_day ON time_entry(client_id, day);
+	`,
+	// Which bank accounts an invoice lists, as a JSON array of IBANs without spaces
+	// (src/lib/banks.ts); NULL lists all. A client's choice is the default for its invoices.
+	`
+	ALTER TABLE client ADD COLUMN banks TEXT;
+	ALTER TABLE invoice ADD COLUMN banks TEXT;
 	`
 ];
 

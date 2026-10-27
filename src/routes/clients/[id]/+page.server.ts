@@ -7,15 +7,19 @@ import {
 	updateClient,
 	type ClientInput
 } from '#lib/server/clients.ts';
+import { selectionFromForm } from '#lib/banks.ts';
 import { amount, optionalText, text } from '#lib/server/forms.ts';
+import { getIssuer } from '#lib/server/settings.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ params }) => {
-	if (params.id === 'new') return { client: null, suggestedNumber: suggestClientNumber(db()) };
+	const banks = getIssuer(db())?.bank ?? [];
+	if (params.id === 'new')
+		return { client: null, suggestedNumber: suggestClientNumber(db()), banks };
 	const client = getClient(db(), Number(params.id));
 	if (!client) error(404, 'Kunde nicht gefunden');
-	return { client, suggestedNumber: client.number };
+	return { client, suggestedNumber: client.number, banks };
 };
 
 export const actions: Actions = {
@@ -30,8 +34,11 @@ export const actions: Actions = {
 			hourlyRate: amount(form, 'hourlyRate'),
 			tax: isTax(tax) ? tax : 'reverse-charge',
 			vatRate: amount(form, 'vatRate') ?? 19,
-			dueDays: Number(text(form, 'dueDays')) || 14
+			dueDays: Number(text(form, 'dueDays')) || 14,
+			banks: selectionFromForm(form, getIssuer(db())?.bank ?? [])
 		};
+		if (input.banks?.length === 0)
+			return fail(400, { problem: 'Mindestens eine Bankverbindung auswählen.' });
 		if (!input.number || !input.name || !input.address)
 			return fail(400, { problem: 'Kundennummer, Name und Anschrift sind Pflicht.' });
 		try {
