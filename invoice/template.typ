@@ -54,7 +54,7 @@
     item + (quantity: quantity, total: calc.round(quantity * item.price, digits: 2))
   })
 
-  let net = items.map(i => i.total).sum()
+  let net = items.map(i => i.total).sum(default: 0)
   let vat = if tax-mode == "vat" { calc.round(net * vat-rate / 100, digits: 2) } else { 0 }
   let gross = net + vat
 

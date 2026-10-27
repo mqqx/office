@@ -515,13 +515,18 @@
 		font-weight: 700;
 		white-space: nowrap;
 	}
+	/* Editor und Vorschau nebeneinander brauchen mehr als die übliche Seitenbreite,
+	   sonst schneidet Chromes PDF-Viewer seine Werkzeugleiste ab */
+	:global(main:has(.layout)) {
+		max-width: 100rem;
+	}
 	.layout {
 		display: grid;
-		grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		gap: 1.25rem;
 		align-items: start;
 	}
-	@media (max-width: 64rem) {
+	@media (max-width: 80rem) {
 		.layout {
 			grid-template-columns: 1fr;
 		}
