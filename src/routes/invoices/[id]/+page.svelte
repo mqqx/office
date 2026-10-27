@@ -213,7 +213,7 @@
 					oninput={changed}
 					onchange={changed}
 				>
-					<div class="fields">
+					<div class="fields dates">
 						<label
 							>Rechnungsdatum <input
 								type="date"
@@ -222,7 +222,7 @@
 								required
 							/></label
 						>
-						<label
+						<label class="from"
 							>Leistung von <input
 								type="date"
 								name="periodFrom"
@@ -551,6 +551,13 @@
 	}
 	.small {
 		font-size: 0.8rem;
+	}
+	/* Rechnungsdatum allein, der Leistungszeitraum von–bis darunter */
+	.dates {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	.from {
+		grid-column: 1;
 	}
 	.items {
 		display: grid;
