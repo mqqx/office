@@ -129,7 +129,8 @@
 
   // Anschrift im Sichtfenster-Bereich (DIN 5008 Form B, ab 45 mm vom oberen Rand)
   place(top + left, dy: 45mm - 20mm, block(width: 85mm, {
-    text(size: 6.5pt, fill: muted, issuer.name + " · " + issuer.address.join(" · "))
+    // Nur die Anschrift: der Name steht schon groß im Kopf
+    text(size: 6.5pt, fill: muted, issuer.address.join(" · "))
     v(4pt)
     text(weight: "semibold", inv.client.name)
     linebreak()
