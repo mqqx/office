@@ -17,7 +17,7 @@
 					type="checkbox"
 					name="bank"
 					value={bank.iban}
-					checked={isSelected(selection, bank.iban)}
+					defaultChecked={isSelected(selection, bank.iban)}
 				/>
 				<span>{bank.label} <span class="muted">· {bank.bank} · {bank.iban}</span></span>
 			</label>

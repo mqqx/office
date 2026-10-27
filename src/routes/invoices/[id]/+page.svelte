@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
+	import { deserialize, enhance } from '$app/forms';
+	import { beforeNavigate, invalidateAll } from '$app/navigation';
+	import { untrack } from 'svelte';
 	import BankChoice from '#lib/components/BankChoice.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import { formatDay, formatMonth, monthOf } from '#lib/days.ts';
@@ -31,12 +33,120 @@
 	// svelte-ignore state_referenced_locally
 	let vatRate = $state(de(data.invoice.vatRate));
 
-	// After a save the server's version of the rows wins, e.g. with empty rows dropped
+	// What is typed stays as typed: the rows only start over when another invoice opens
+	// (e.g. after copying for the next month), never from a save coming back
+	// svelte-ignore state_referenced_locally
+	let loadedId = data.invoice.id;
 	$effect.pre(() => {
+		if (data.invoice.id === loadedId) return;
+		loadedId = data.invoice.id;
 		rows = toRows(data.invoice.items);
 		tax = data.invoice.tax;
 		vatRate = de(data.invoice.vatRate);
+		lastPeriod = periodOf(data.invoice.periodFrom, data.invoice.periodTo);
 	});
+
+	/**
+	 * Autosave: a draft saves itself shortly after the last change, without reloading the page,
+	 * so nothing typed meanwhile is lost. Only a changed period reloads the page data, because
+	 * that changes which tracked hours the invoice counts.
+	 */
+	const AUTOSAVE_DELAY_MS = 600;
+	let formElement = $state<HTMLFormElement>();
+	let saveState = $state<'saved' | 'pending' | 'saving' | 'failed'>('saved');
+	let problem = $state<string | null>(null);
+	let saves = $state(0);
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	let saving = false;
+	let saveAgain = false;
+	const periodOf = (from: unknown, to: unknown) => `${from ?? ''}|${to ?? ''}`;
+	// svelte-ignore state_referenced_locally
+	let lastPeriod = periodOf(data.invoice.periodFrom, data.invoice.periodTo);
+
+	function changed() {
+		saveState = 'pending';
+		clearTimeout(timer);
+		timer = setTimeout(save, AUTOSAVE_DELAY_MS);
+	}
+
+	function post(body: FormData, keepalive = false) {
+		return fetch('?/save', {
+			method: 'POST',
+			body,
+			headers: { 'x-sveltekit-action': 'true' },
+			keepalive
+		});
+	}
+
+	async function save() {
+		timer = undefined;
+		if (!formElement) return;
+		// One save at a time; a change during a save is saved right after it
+		if (saving) {
+			saveAgain = true;
+			return;
+		}
+		saving = true;
+		saveState = 'saving';
+		const body = new FormData(formElement);
+		const period = periodOf(body.get('periodFrom'), body.get('periodTo'));
+		try {
+			const result = deserialize(await (await post(body)).text());
+			if (result.type === 'success') {
+				problem = null;
+				saveState = 'saved';
+				saves++;
+				if (period !== lastPeriod) {
+					lastPeriod = period;
+					await invalidateAll();
+				}
+			} else {
+				problem =
+					result.type === 'failure'
+						? String(result.data?.problem ?? 'Speichern fehlgeschlagen.')
+						: 'Speichern fehlgeschlagen.';
+				saveState = 'failed';
+			}
+		} catch {
+			problem = 'Keine Verbindung, die letzten Änderungen sind noch nicht gespeichert.';
+			saveState = 'failed';
+		} finally {
+			saving = false;
+			if (saveAgain) {
+				saveAgain = false;
+				void save();
+			}
+		}
+	}
+
+	/** Sends a change still waiting for its delay, e.g. when leaving the page */
+	function flush() {
+		if (!timer || !formElement) return;
+		clearTimeout(timer);
+		timer = undefined;
+		void post(new FormData(formElement), true);
+	}
+	beforeNavigate(flush);
+
+	/**
+	 * The preview loads each new PDF in a hidden frame and only shows it once it is there,
+	 * so the old one stays in view instead of flashing white while the new one is set.
+	 */
+	const previewUrl = $derived(
+		`/invoices/${data.invoice.id}/pdf?v=${data.version}.${saves}#view=FitH`
+	);
+	// svelte-ignore state_referenced_locally
+	let frames = $state([previewUrl, '']);
+	let front = $state(0);
+	$effect(() => {
+		const next = previewUrl;
+		untrack(() => {
+			if (frames[front] !== next) frames[1 - front] = next;
+		});
+	});
+	function frameLoaded(i: number) {
+		if (i !== front && frames[i]) front = i;
+	}
 
 	const items = $derived(
 		rows.map((r) => ({
@@ -62,11 +172,16 @@
 		invoice.periodFrom ? `Rechnung ${formatMonth(monthOf(invoice.periodFrom))}` : 'Rechnung'
 	);
 	const overdue = $derived(invoice.status === 'issued' && data.due < data.today);
-	const keep =
-		() =>
-		({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) =>
+	const keep = () => {
+		// Issuing or deleting saves the form itself; a waiting autosave would only race it
+		clearTimeout(timer);
+		timer = undefined;
+		return ({ update }: { update: (o?: { reset?: boolean }) => Promise<void> }) =>
 			update({ reset: false });
+	};
 </script>
+
+<svelte:window onbeforeunload={flush} />
 
 <div class="head">
 	<div>
@@ -85,175 +200,218 @@
 <div class="layout">
 	<section>
 		{#if draft}
-			<form id="draft" class="card" method="POST" action="?/save" use:enhance={keep}>
-				<div class="fields">
-					<label
-						>Rechnungsdatum <input type="date" name="date" value={invoice.date} required /></label
-					>
-					<label
-						>Leistung von <input
-							type="date"
-							name="periodFrom"
-							value={invoice.periodFrom ?? ''}
-						/></label
-					>
-					<label
-						>Leistung bis <input
-							type="date"
-							name="periodTo"
-							value={invoice.periodTo ?? ''}
-						/></label
-					>
-				</div>
-				<label class="wide">
-					Titel
-					<input name="title" value={invoice.title ?? ''} placeholder={titleHint} />
-				</label>
-
-				<h2>Positionen</h2>
-				<div class="items">
-					{#each rows as row, i (i)}
-						<div class="item">
-							<div class="item-text">
-								<input
-									bind:value={row.description}
-									placeholder="Beschreibung"
-									aria-label="Beschreibung"
-								/>
-								<input
-									bind:value={row.detail}
-									placeholder="Zweite Zeile, z. B. Monat 1 von 24"
-									aria-label="Zweite Zeile"
-									class="detail"
-								/>
-								<label class="inline small muted">
-									<input type="checkbox" bind:checked={row.fromTime} /> Menge = erfasste Stunden im Zeitraum
-								</label>
-							</div>
-							<label class="small">
-								Menge
-								{#if row.fromTime}
-									<input value={formatHours(hours)} disabled />
-								{:else}
-									<input bind:value={row.quantity} inputmode="decimal" />
-								{/if}
-							</label>
-							<label class="small">Einheit <input bind:value={row.unit} /></label>
-							<label class="small"
-								>Preis (€) <input bind:value={row.price} inputmode="decimal" /></label
-							>
-							<div class="num line-total">
-								{formatEuro(resolveItems([items[i]], hours)[0].quantity * items[i].price)}
-							</div>
-							<button
-								type="button"
-								class="danger remove"
-								onclick={() => rows.splice(i, 1)}
-								aria-label="Position entfernen">×</button
-							>
-						</div>
-					{/each}
-				</div>
-				<div class="actions">
-					<button type="button" class="secondary" onclick={() => addRow()}>+ Position</button>
-					<button type="button" class="secondary" onclick={() => addRow(true)}>+ Stunden</button>
-				</div>
-				<input type="hidden" name="items" value={JSON.stringify(items)} />
-
-				<dl class="sums">
-					<dt>Netto</dt>
-					<dd>{formatEuro(sums.net)}</dd>
-					{#if tax === 'vat'}<dt>USt {vatRate} %</dt>
-						<dd>{formatEuro(sums.vat)}</dd>{/if}
-					<dt><strong>Gesamt</strong></dt>
-					<dd><strong>{formatEuro(sums.gross)}</strong></dd>
-				</dl>
-
-				<h2>Steuer und Zahlung</h2>
-				<div class="fields">
-					<label>
-						Umsatzsteuer
-						<select name="tax" bind:value={tax}>
-							{#each TAXES as t (t)}<option value={t}>{TAX_LABELS[t]}</option>{/each}
-						</select>
-					</label>
-					{#if tax === 'vat'}
+			<!-- Fields take the saved values only as their start (defaultValue), so a save coming
+			     back never overwrites what is being typed; another invoice gets a fresh form -->
+			{#key invoice.id}
+				<form
+					id="draft"
+					class="card"
+					method="POST"
+					action="?/save"
+					use:enhance={keep}
+					bind:this={formElement}
+					oninput={changed}
+					onchange={changed}
+				>
+					<div class="fields">
 						<label
-							>Steuersatz (%) <input
-								name="vatRate"
-								bind:value={vatRate}
-								inputmode="decimal"
+							>Rechnungsdatum <input
+								type="date"
+								name="date"
+								defaultValue={invoice.date}
+								required
 							/></label
 						>
-					{:else}
-						<input type="hidden" name="vatRate" value={vatRate} />
-					{/if}
-					<label
-						>Zahlungsziel (Tage) <input
-							type="number"
-							min="0"
-							name="dueDays"
-							value={invoice.dueDays}
-						/></label
-					>
-				</div>
-				<label class="inline wide">
-					<input type="checkbox" name="attachTimesheet" checked={invoice.attachTimesheet} />
-					Tätigkeitsnachweis anhängen (wenn Stunden abgerechnet werden)
-				</label>
-				<BankChoice banks={data.banks} selection={invoice.banks} />
-
-				<details>
-					<summary>Texte anpassen</summary>
-					<label class="wide">
-						Einleitung
-						<textarea
-							name="intro"
-							rows="3"
-							placeholder="Sehr geehrte Damen und Herren, hiermit stelle ich Ihnen folgende Leistungen in Rechnung:"
-							>{invoice.intro ?? ''}</textarea
+						<label
+							>Leistung von <input
+								type="date"
+								name="periodFrom"
+								defaultValue={invoice.periodFrom ?? ''}
+							/></label
 						>
-					</label>
+						<label
+							>Leistung bis <input
+								type="date"
+								name="periodTo"
+								defaultValue={invoice.periodTo ?? ''}
+							/></label
+						>
+					</div>
 					<label class="wide">
-						Hinweis unter den Summen
-						<textarea name="note" rows="2">{invoice.note ?? ''}</textarea>
+						Titel
+						<input name="title" defaultValue={invoice.title ?? ''} placeholder={titleHint} />
 					</label>
-				</details>
 
-				{#if data.time.length}
-					<h2>Erfasste Stunden im Zeitraum</h2>
-					<p class="muted small">
-						{formatHours(hours)} Std. in {data.time.length} Einträgen. Nach Änderung des Zeitraums speichern,
-						damit sie neu gezählt werden.
-					</p>
-				{/if}
+					<h2>Positionen</h2>
+					<div class="items">
+						{#each rows as row, i (i)}
+							<div class="item">
+								<div class="item-text">
+									<input
+										bind:value={row.description}
+										placeholder="Beschreibung"
+										aria-label="Beschreibung"
+									/>
+									<input
+										bind:value={row.detail}
+										placeholder="Zweite Zeile, z. B. Monat 1 von 24"
+										aria-label="Zweite Zeile"
+										class="detail"
+									/>
+									<label class="inline small muted">
+										<input type="checkbox" bind:checked={row.fromTime} /> Menge = erfasste Stunden im
+										Zeitraum
+									</label>
+								</div>
+								<label class="small">
+									Menge
+									{#if row.fromTime}
+										<input value={formatHours(hours)} disabled />
+									{:else}
+										<input bind:value={row.quantity} inputmode="decimal" />
+									{/if}
+								</label>
+								<label class="small">Einheit <input bind:value={row.unit} /></label>
+								<label class="small"
+									>Preis (€) <input bind:value={row.price} inputmode="decimal" /></label
+								>
+								<div class="num line-total">
+									{formatEuro(resolveItems([items[i]], hours)[0].quantity * items[i].price)}
+								</div>
+								<button
+									type="button"
+									class="danger remove"
+									onclick={() => {
+										rows.splice(i, 1);
+										changed();
+									}}
+									aria-label="Position entfernen">×</button
+								>
+							</div>
+						{/each}
+					</div>
+					<div class="actions">
+						<button
+							type="button"
+							class="secondary"
+							onclick={() => {
+								addRow();
+								changed();
+							}}>+ Position</button
+						>
+						<button
+							type="button"
+							class="secondary"
+							onclick={() => {
+								addRow(true);
+								changed();
+							}}>+ Stunden</button
+						>
+					</div>
+					<input type="hidden" name="items" value={JSON.stringify(items)} />
 
-				{#if form?.problem}<p class="error">{form.problem}</p>{/if}
-				<div class="actions">
-					<button>Speichern</button>
-					<button
-						class="secondary"
-						formaction="?/issue"
-						onclick={(e) => {
-							if (
-								!confirm(
-									'Rechnung ausstellen? Sie bekommt die nächste Nummer und lässt sich danach nicht mehr ändern.'
+					<dl class="sums">
+						<dt>Netto</dt>
+						<dd>{formatEuro(sums.net)}</dd>
+						{#if tax === 'vat'}<dt>USt {vatRate} %</dt>
+							<dd>{formatEuro(sums.vat)}</dd>{/if}
+						<dt><strong>Gesamt</strong></dt>
+						<dd><strong>{formatEuro(sums.gross)}</strong></dd>
+					</dl>
+
+					<h2>Steuer und Zahlung</h2>
+					<div class="fields">
+						<label>
+							Umsatzsteuer
+							<select name="tax" bind:value={tax}>
+								{#each TAXES as t (t)}<option value={t}>{TAX_LABELS[t]}</option>{/each}
+							</select>
+						</label>
+						{#if tax === 'vat'}
+							<label
+								>Steuersatz (%) <input
+									name="vatRate"
+									bind:value={vatRate}
+									inputmode="decimal"
+								/></label
+							>
+						{:else}
+							<input type="hidden" name="vatRate" value={vatRate} />
+						{/if}
+						<label
+							>Zahlungsziel (Tage) <input
+								type="number"
+								min="0"
+								name="dueDays"
+								defaultValue={invoice.dueDays}
+							/></label
+						>
+					</div>
+					<label class="inline wide">
+						<input
+							type="checkbox"
+							name="attachTimesheet"
+							defaultChecked={invoice.attachTimesheet}
+						/>
+						Tätigkeitsnachweis anhängen (wenn Stunden abgerechnet werden)
+					</label>
+					<BankChoice banks={data.banks} selection={invoice.banks} />
+
+					<details>
+						<summary>Texte anpassen</summary>
+						<label class="wide">
+							Einleitung
+							<textarea
+								name="intro"
+								rows="3"
+								placeholder="Sehr geehrte Damen und Herren, hiermit stelle ich Ihnen folgende Leistungen in Rechnung:"
+								defaultValue={invoice.intro ?? ''}></textarea>
+						</label>
+						<label class="wide">
+							Hinweis unter den Summen
+							<textarea name="note" rows="2" defaultValue={invoice.note ?? ''}></textarea>
+						</label>
+					</details>
+
+					{#if data.time.length}
+						<h2>Erfasste Stunden im Zeitraum</h2>
+						<p class="muted small">
+							{formatHours(hours)} Std. in {data.time.length} Einträgen.
+						</p>
+					{/if}
+
+					{#if problem ?? form?.problem}<p class="error">{problem ?? form?.problem}</p>{/if}
+					<div class="actions">
+						<button
+							class="secondary"
+							formaction="?/issue"
+							onclick={(e) => {
+								if (
+									!confirm(
+										'Rechnung ausstellen? Sie bekommt die nächste Nummer und lässt sich danach nicht mehr ändern.'
+									)
 								)
-							)
-								e.preventDefault();
-						}}>Ausstellen</button
-					>
-					<button
-						class="danger"
-						formaction="?/delete"
-						formnovalidate
-						onclick={(e) => {
-							if (!confirm('Entwurf löschen?')) e.preventDefault();
-						}}>Löschen</button
-					>
-					{#if form?.saved}<span class="muted saved">Gespeichert.</span>{/if}
-				</div>
-			</form>
+									e.preventDefault();
+							}}>Ausstellen</button
+						>
+						<button
+							class="danger"
+							formaction="?/delete"
+							formnovalidate
+							onclick={(e) => {
+								if (!confirm('Entwurf löschen?')) e.preventDefault();
+							}}>Löschen</button
+						>
+						<span class="muted saved" aria-live="polite">
+							{saveState === 'saved'
+								? 'Alle Änderungen gespeichert'
+								: saveState === 'failed'
+									? 'Nicht gespeichert'
+									: 'Speichert …'}
+						</span>
+					</div>
+				</form>
+			{/key}
 		{:else}
 			<div class="card">
 				<dl class="facts">
@@ -314,11 +472,19 @@
 	</section>
 
 	<section class="preview">
-		{#key data.version}
-			<iframe title="PDF-Vorschau" src="/invoices/{invoice.id}/pdf?v={data.version}#view=FitH"
-			></iframe>
-		{/key}
-		{#if draft}<p class="muted small">Vorschau des gespeicherten Stands.</p>{/if}
+		<div class="frames">
+			{#each frames as src, i (i)}
+				{#if src}
+					<iframe
+						title="PDF-Vorschau"
+						{src}
+						class:back={i !== front}
+						aria-hidden={i !== front}
+						onload={() => frameLoaded(i)}
+					></iframe>
+				{/if}
+			{/each}
+		</div>
 	</section>
 </div>
 
@@ -364,12 +530,21 @@
 		position: sticky;
 		top: 1rem;
 	}
-	iframe {
-		width: 100%;
+	.frames {
+		position: relative;
 		aspect-ratio: 210 / 297;
+	}
+	iframe {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
 		border: 1px solid var(--line);
 		border-radius: 10px;
 		background: #fff;
+	}
+	iframe.back {
+		visibility: hidden;
 	}
 	.wide {
 		margin-top: 0.85rem;
