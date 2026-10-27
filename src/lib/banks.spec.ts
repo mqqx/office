@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { selectBanks, selectionFromForm } from './banks.ts';
+import { duplicateIban, selectBanks, selectionFromForm } from './banks.ts';
 
 const banks = [{ iban: 'BE00 0000' }, { iban: 'DE00 0000' }];
 
@@ -30,5 +30,15 @@ describe('selectBanks', () => {
 
 	it('shouldMatchIgnoringSpaces_whenIbanIsFormattedDifferently', () => {
 		expect(selectBanks(banks, ['BE000000'])).toEqual([banks[0]]);
+	});
+});
+
+describe('duplicateIban', () => {
+	it('shouldFindIban_whenItIsListedTwiceWithDifferentSpacing', () => {
+		expect(duplicateIban([...banks, { iban: 'de000000' }])).toBe('DE000000');
+	});
+
+	it('shouldReturnNull_whenIbansAreDistinct', () => {
+		expect(duplicateIban(banks)).toBeNull();
 	});
 });

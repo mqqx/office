@@ -27,3 +27,9 @@ export function selectionFromForm(form: FormData, banks: { iban: string }[]): Ba
 	const picked = known.filter((key) => ticked.includes(key));
 	return picked.length === known.length ? null : picked;
 }
+
+/** The first IBAN listed twice, since selections could not tell those accounts apart */
+export function duplicateIban(banks: { iban: string }[]): string | null {
+	const keys = banks.map((b) => bankKey(b.iban));
+	return keys.find((key, i) => keys.indexOf(key) !== i) ?? null;
+}

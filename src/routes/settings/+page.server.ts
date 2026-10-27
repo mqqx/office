@@ -1,3 +1,4 @@
+import { duplicateIban } from '#lib/banks.ts';
 import { db } from '#lib/server/app.ts';
 import { optionalText, text } from '#lib/server/forms.ts';
 import {
@@ -35,6 +36,8 @@ export const actions: Actions = {
 				bank: text(form, `bank${i}.bank`)
 			}))
 			.filter((b) => b.iban);
+		if (duplicateIban(bank))
+			return fail(400, { problem: 'Jede IBAN darf nur einmal vorkommen.' });
 
 		saveIssuer(db(), {
 			name,

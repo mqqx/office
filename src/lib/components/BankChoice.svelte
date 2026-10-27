@@ -11,7 +11,7 @@
 {#if banks.length}
 	<fieldset>
 		<legend>Bankverbindungen auf der Rechnung</legend>
-		{#each banks as bank (bank.iban)}
+		{#each banks as bank, i (i)}
 			<label class="inline">
 				<input
 					type="checkbox"

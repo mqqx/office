@@ -205,7 +205,8 @@
         columns: (auto, 1fr, 1fr),
         column-gutter: 14pt,
         row-gutter: 5pt,
-        [], ..cells(b => label(b.label)),
+        // Eine Überschrift unterscheidet nur mehrere Konten
+        ..if banks.len() > 1 { ([], ..cells(b => label(b.label))) },
         text(fill: muted, "Kontoinhaber"), ..cells(b => b.holder),
         text(fill: muted, "IBAN"), ..cells(b => b.iban),
         text(fill: muted, "BIC"), ..cells(b => b.bic),
