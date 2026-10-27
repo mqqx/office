@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# First deployment, once: office.env, the release, and the nightly offsite backup.
+# First deployment, once: the private GitHub repo, office.env, the release, and the
+# nightly offsite backup.
 #
 #   ops/first-deploy.sh            # reads the AUD tag from a hidden prompt
 #   pbcopy < … ; ops/first-deploy.sh --clipboard
@@ -13,6 +14,15 @@ cd "$(dirname "$0")/.."
 HOST=root@167.235.51.118
 VERSION=${VERSION:-0.1.0}
 CRON='50 3 * * * /usr/local/bin/app-offsite.sh office /opt/office/data/office.db >> /var/log/app-backup.log 2>&1'
+
+echo "== GitHub repo"
+if git remote get-url origin >/dev/null 2>&1; then
+	echo "origin is set, keeping it"
+else
+	# Private: the code holds no data, but nothing here needs to be public either
+	gh repo create mqqx/office --private --source . --remote origin --push \
+		--description "Invoices, time tracking and accounting for office.hmmr.dev"
+fi
 
 echo "== office.env"
 if [[ -f office.env ]] && grep -qE '^CF_ACCESS_AUD=[0-9a-f]{64}$' office.env; then
