@@ -1,3 +1,4 @@
+import type { StatEntry } from '../stats.ts';
 import type { Db } from './db.ts';
 
 export interface TimeEntry {
@@ -6,14 +7,30 @@ export interface TimeEntry {
 	clientName: string;
 	day: string;
 	hours: number;
+	/** Project or subject within the client, e.g. "Intern" */
+	topic: string | null;
+	/** HH:MM, only when the entry was logged as a span */
+	start: string | null;
+	end: string | null;
 	description: string;
 	/** Set once an issued invoice bills the entry; it can no longer change then */
 	invoiceId: number | null;
 	invoiceNumber: string | null;
 }
 
-const SELECT = `SELECT t.id, t.client_id AS clientId, c.name AS clientName, t.day, t.hours,
-	t.description, t.invoice_id AS invoiceId, i.number AS invoiceNumber
+export interface TimeInput {
+	clientId: number;
+	day: string;
+	hours: number;
+	description: string;
+	topic?: string | null;
+	start?: string | null;
+	end?: string | null;
+}
+
+const SELECT = `SELECT t.id, t.client_id AS clientId, c.name AS clientName, t.day, t.hours, t.topic,
+	t.start_time AS start, t.end_time AS end, t.description, t.invoice_id AS invoiceId,
+	i.number AS invoiceNumber
 	FROM time_entry t JOIN client c ON c.id = t.client_id LEFT JOIN invoice i ON i.id = t.invoice_id`;
 
 export function listTime(db: Db, from: string, to: string): TimeEntry[] {
@@ -48,21 +65,89 @@ export function unbilledHours(db: Db): { clientId: number; clientName: string; h
 		.all() as { clientId: number; clientName: string; hours: number }[];
 }
 
-export function addTime(
-	db: Db,
-	entry: { clientId: number; day: string; hours: number; description: string }
-) {
-	db.prepare('INSERT INTO time_entry (client_id, day, hours, description) VALUES (?, ?, ?, ?)').run(
+export function addTime(db: Db, entry: TimeInput) {
+	db.prepare(
+		`INSERT INTO time_entry (client_id, day, hours, description, topic, start_time, end_time)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)`
+	).run(
 		entry.clientId,
 		entry.day,
 		entry.hours,
-		entry.description
+		entry.description,
+		entry.topic || null,
+		entry.start ?? null,
+		entry.end ?? null
 	);
 }
 
-/** Billed entries stay: the issued invoice's attachment lists them */
-export function deleteTime(db: Db, id: number): boolean {
+/**
+ * Makes a day's unbilled entries exactly these, in this order. Billed entries stay as they
+ * are: the issued invoice's attachment lists them.
+ */
+export function replaceDay(db: Db, day: string, entries: Omit<TimeInput, 'day'>[]) {
+	db.exec('BEGIN');
+	try {
+		db.prepare('DELETE FROM time_entry WHERE day = ? AND invoice_id IS NULL').run(day);
+		for (const entry of entries) addTime(db, { ...entry, day });
+		db.exec('COMMIT');
+	} catch (e) {
+		db.exec('ROLLBACK');
+		throw e;
+	}
+}
+
+/** The latest day with entries before this one, to copy from */
+export function previousDay(db: Db, day: string): string | null {
+	const row = db.prepare('SELECT max(day) AS day FROM time_entry WHERE day < ?').get(day) as {
+		day: string | null;
+	};
+	return row.day;
+}
+
+/** What the entry form suggests: earlier topics per client and activities, most recent first */
+export function suggestions(db: Db) {
+	const topics = db
+		.prepare(
+			`SELECT client_id AS clientId, topic FROM time_entry WHERE topic IS NOT NULL
+			 GROUP BY client_id, topic ORDER BY max(day) DESC`
+		)
+		.all() as { clientId: number; topic: string }[];
+	const descriptions = db
+		.prepare(
+			`SELECT description FROM time_entry GROUP BY description ORDER BY max(day) DESC LIMIT 500`
+		)
+		.all() as { description: string }[];
+	const last = db
+		.prepare('SELECT client_id AS clientId FROM time_entry ORDER BY day DESC, id DESC LIMIT 1')
+		.get() as { clientId: number } | undefined;
+	return {
+		topics,
+		descriptions: descriptions.map((d) => d.description),
+		lastClientId: last?.clientId ?? null
+	};
+}
+
+/** Entries for the statistics, valued at each client's current hourly rate */
+export function statEntries(
+	db: Db,
+	from: string,
+	to: string,
+	clientId: number | null
+): StatEntry[] {
+	return db
+		.prepare(
+			`SELECT t.day, t.hours, t.client_id AS clientId, c.name AS clientName, t.topic,
+				t.description, c.hourly_rate AS rate
+			 FROM time_entry t JOIN client c ON c.id = t.client_id
+			 WHERE t.day BETWEEN ? AND ? AND (? IS NULL OR t.client_id = ?) ORDER BY t.day, t.id`
+		)
+		.all(from, to, clientId, clientId) as unknown as StatEntry[];
+}
+
+export function trackedYears(db: Db): string[] {
 	return (
-		db.prepare('DELETE FROM time_entry WHERE id = ? AND invoice_id IS NULL').run(id).changes > 0
-	);
+		db
+			.prepare('SELECT DISTINCT substr(day, 1, 4) AS year FROM time_entry ORDER BY year DESC')
+			.all() as { year: string }[]
+	).map((r) => r.year);
 }

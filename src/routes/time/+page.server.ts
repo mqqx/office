@@ -1,41 +1,77 @@
 import { addMonths, monthOf, monthPeriod, today } from '#lib/days.ts';
+import { parseDuration } from '#lib/duration.ts';
 import { db } from '#lib/server/app.ts';
 import { listClients } from '#lib/server/clients.ts';
-import { amount, isDay, isMonth, text } from '#lib/server/forms.ts';
-import { addTime, deleteTime, listTime } from '#lib/server/time.ts';
+import { isDay, isMonth, text } from '#lib/server/forms.ts';
+import { listTime, previousDay, replaceDay, suggestions } from '#lib/server/time.ts';
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ url }) => {
-	const requested = url.searchParams.get('month');
-	const month = isMonth(requested) ? requested : monthOf(today());
+	const requestedDay = url.searchParams.get('day') ?? '';
+	const requestedMonth = url.searchParams.get('month');
+	const day = isDay(requestedDay)
+		? requestedDay
+		: isMonth(requestedMonth) && !today().startsWith(requestedMonth)
+			? `${requestedMonth}-01`
+			: today();
+	const month = monthOf(day);
 	const { from, to } = monthPeriod(month);
+	const copyFrom = previousDay(db(), day);
 	return {
+		day,
 		month,
 		previous: addMonths(month, -1),
 		next: addMonths(month, 1),
 		today: today(),
 		entries: listTime(db(), from, to),
-		clients: listClients(db())
+		copyFrom: copyFrom ? listTime(db(), copyFrom, copyFrom) : [],
+		clients: listClients(db()),
+		suggestions: suggestions(db())
 	};
 };
 
 export const actions: Actions = {
-	add: async ({ request }) => {
+	/** Saves the day editor: its rows become the day's unbilled entries */
+	saveDay: async ({ request }) => {
 		const form = await request.formData();
-		const clientId = Number(text(form, 'clientId'));
 		const day = text(form, 'day');
-		const hours = amount(form, 'hours');
-		const description = text(form, 'description');
-		if (!clientId || !isDay(day) || !hours || hours <= 0 || !description)
-			return fail(400, { problem: 'Kunde, Tag, Stunden und Tätigkeit ausfüllen.', clientId, day });
-		addTime(db(), { clientId, day, hours, description });
-		// Keeps client and day for the next entry, which is usually the same
-		return { added: true, clientId, day };
-	},
-	delete: async ({ request }) => {
-		const form = await request.formData();
-		if (!deleteTime(db(), Number(text(form, 'id'))))
-			return fail(409, { problem: 'Abgerechnete Zeiten bleiben stehen.' });
+		const all = (key: string) => form.getAll(key).map((v) => String(v).trim());
+		const [clientIds, topics, times, descriptions] = [
+			'clientId',
+			'topic',
+			'time',
+			'description'
+		].map(all);
+		const rows = clientIds.map((clientId, i) => ({
+			clientId,
+			topic: topics[i] ?? '',
+			time: times[i] ?? '',
+			description: descriptions[i] ?? ''
+		}));
+		if (!isDay(day)) return fail(400, { problem: 'Kein gültiger Tag.', rows, day });
+
+		const entries = [];
+		for (const [i, row] of rows.entries()) {
+			// The editor always ends in an empty row
+			if (!row.time && !row.description) continue;
+			const duration = parseDuration(row.time);
+			if (!Number(row.clientId) || !duration || !row.description)
+				return fail(400, {
+					problem: `Zeile ${i + 1}: Kunde, Zeit und Tätigkeit ausfüllen. Zeit z. B. 1,5 · 1:30 · 9–10:30.`,
+					rows,
+					day
+				});
+			entries.push({
+				clientId: Number(row.clientId),
+				topic: row.topic || null,
+				hours: duration.hours,
+				start: duration.start,
+				end: duration.end,
+				description: row.description
+			});
+		}
+		replaceDay(db(), day, entries);
+		return { saved: true, day };
 	}
 };

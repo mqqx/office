@@ -13,7 +13,7 @@ import {
 	updateDraft
 } from './invoices.ts';
 import { getNextNumber, saveIssuer, setNextNumber } from './settings.ts';
-import { addTime, listTime } from './time.ts';
+import { addTime, listTime, replaceDay } from './time.ts';
 
 let db: Db;
 let clientId: number;
@@ -169,5 +169,43 @@ describe('bank accounts', () => {
 		updateDraft(db, id, { ...getInvoice(db, id)!, banks: ['BE000000'] });
 
 		expect(printedIbans(duplicate(db, id))).toEqual(['BE00 0000']);
+	});
+});
+
+describe('day editor', () => {
+	it('shouldReplaceOnlyUnbilledEntries_whenDayIsSaved', async () => {
+		addTime(db, { clientId, day: '2026-10-02', hours: 4, description: 'API' });
+		await issue(db, octoberDraft(), render);
+		addTime(db, { clientId, day: '2026-10-02', hours: 1, description: 'Old' });
+
+		replaceDay(db, '2026-10-02', [
+			{
+				clientId,
+				hours: 1.5,
+				description: 'Review',
+				topic: 'Intern',
+				start: '09:00',
+				end: '10:30'
+			},
+			{ clientId, hours: 0.25, description: 'Call' }
+		]);
+
+		const day = listTime(db, '2026-10-02', '2026-10-02');
+		expect(day.map((e) => [e.description, e.hours, e.invoiceNumber])).toEqual([
+			['API', 4, '900001'],
+			['Review', 1.5, null],
+			['Call', 0.25, null]
+		]);
+		expect(day[1]).toMatchObject({ topic: 'Intern', start: '09:00', end: '10:30' });
+	});
+
+	it('shouldPrefixTheTopic_whenTimesheetIsAttached', () => {
+		addTime(db, { clientId, day: '2026-10-02', hours: 2, description: 'Review', topic: 'Intern' });
+
+		const data = draftPdfData(db, getInvoice(db, octoberDraft())!);
+
+		expect(data.invoice.timesheet).toEqual([
+			{ date: '2026-10-02', hours: 2, description: 'Intern: Review' }
+		]);
 	});
 });

@@ -1,106 +1,105 @@
 <script lang="ts">
-	import { enhance } from '$app/forms';
-	import { formatDay, formatMonth } from '#lib/days.ts';
+	import DayEditor from '#lib/components/DayEditor.svelte';
+	import TimeTabs from '#lib/components/TimeTabs.svelte';
+	import { formatDay, formatMonth, formatWeekday } from '#lib/days.ts';
 	import { formatHours } from '#lib/money.ts';
+	import type { TimeEntry } from '#lib/server/time.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
 
+	const dayEntries = $derived(data.entries.filter((e) => e.day === data.day));
+	// A fresh editor whenever the day or its saved entries change; a failed save keeps the old one
+	const editorKey = $derived(`${data.day}|${dayEntries.map((e) => e.id).join(',')}`);
+
+	const days = $derived(Map.groupBy(data.entries, (e) => e.day) as Map<string, TimeEntry[]>);
+	const sum = (list: TimeEntry[]) => list.reduce((s, e) => s + e.hours, 0);
 	const byClient = $derived.by(() => {
 		const sums = new Map<string, number>();
-		for (const e of data.entries) sums.set(e.clientName, (sums.get(e.clientName) ?? 0) + e.hours);
-		return [...sums];
+		for (const e of data.entries) {
+			const key = e.topic ? `${e.clientName} · ${e.topic}` : e.clientName;
+			sums.set(key, (sums.get(key) ?? 0) + e.hours);
+		}
+		return [...sums].sort((a, b) => b[1] - a[1]);
 	});
-	const total = $derived(data.entries.reduce((sum, e) => sum + e.hours, 0));
-	const defaultDay = $derived(
-		form?.day ?? (data.today.startsWith(data.month) ? data.today : `${data.month}-01`)
-	);
-	let description = $state<HTMLInputElement>();
 </script>
 
 <div class="head">
 	<h1>Zeiten</h1>
-	<div class="months">
-		<a class="button secondary" href="?month={data.previous}" aria-label="Vormonat">‹</a>
-		<strong>{formatMonth(data.month)}</strong>
-		<a class="button secondary" href="?month={data.next}" aria-label="Folgemonat">›</a>
-	</div>
+	<TimeTabs />
 </div>
 
 {#if data.clients.length}
-	<form
-		class="card add"
-		method="POST"
-		action="?/add"
-		use:enhance={() =>
-			async ({ update, result }) => {
-				await update({ reset: false });
-				if (result.type === 'success' && description) {
-					description.value = '';
-					description.form!.querySelector<HTMLInputElement>('[name=hours]')!.value = '';
-					description.focus();
-				}
-			}}
-	>
-		<label>
-			Kunde
-			<select name="clientId" required>
-				{#each data.clients as client (client.id)}
-					<option value={client.id} selected={form?.clientId === client.id}>{client.name}</option>
-				{/each}
-			</select>
-		</label>
-		<label>Tag <input name="day" type="date" value={defaultDay} required /></label>
-		<label>
-			Stunden <input name="hours" inputmode="decimal" placeholder="z. B. 7,5" required />
-		</label>
-		<label class="what">
-			Tätigkeit
-			<input name="description" bind:this={description} required />
-		</label>
-		<button>Erfassen</button>
-	</form>
-	{#if form?.problem}<p class="error">{form.problem}</p>{/if}
+	{#key editorKey}
+		<DayEditor
+			day={data.day}
+			today={data.today}
+			clients={data.clients}
+			entries={dayEntries}
+			copyFrom={data.copyFrom}
+			topics={data.suggestions.topics}
+			descriptions={data.suggestions.descriptions}
+			defaultClientId={data.suggestions.lastClientId}
+			submitted={form?.day === data.day ? (form?.rows ?? null) : null}
+			problem={form?.day === data.day ? (form?.problem ?? null) : null}
+			saved={form?.day === data.day && !!form?.saved}
+		/>
+	{/key}
 {:else}
 	<p class="card muted"><a href="/clients/new">Lege zuerst einen Kunden an.</a></p>
 {/if}
 
+<div class="months">
+	<a class="button secondary" href="?month={data.previous}" aria-label="Vormonat">‹</a>
+	<h2>{formatMonth(data.month)}</h2>
+	<a class="button secondary" href="?month={data.next}" aria-label="Folgemonat">›</a>
+</div>
+
 {#if data.entries.length}
-	<div class="card table-wrap list">
+	<div class="card table-wrap">
 		<table>
 			<thead>
-				<tr><th>Tag</th><th>Kunde</th><th>Tätigkeit</th><th class="num">Std.</th><th></th></tr>
+				<tr
+					><th>Kunde · Thema</th><th>Tätigkeit</th><th>Zeit</th><th class="num">Std.</th><th
+					></th></tr
+				>
 			</thead>
 			<tbody>
-				{#each data.entries as entry (entry.id)}
-					<tr>
-						<td class="nowrap">{formatDay(entry.day)}</td>
-						<td>{entry.clientName}</td>
-						<td>{entry.description}</td>
-						<td class="num">{formatHours(entry.hours)}</td>
-						<td class="num">
-							{#if entry.invoiceId}
-								<a class="badge paid" href="/invoices/{entry.invoiceId}">{entry.invoiceNumber}</a>
-							{:else}
-								<form method="POST" action="?/delete" use:enhance>
-									<input type="hidden" name="id" value={entry.id} />
-									<button class="danger small" aria-label="Löschen">×</button>
-								</form>
-							{/if}
+				{#each days as [day, list] (day)}
+					<tr class="day" class:current={day === data.day}>
+						<td colspan="3">
+							<a href="?day={day}">{formatWeekday(day)} {formatDay(day)}</a>
 						</td>
+						<td class="num"><strong>{formatHours(sum(list))}</strong></td>
+						<td></td>
 					</tr>
+					{#each list as entry (entry.id)}
+						<tr>
+							<td>
+								{entry.clientName}{#if entry.topic}<span class="muted">{` · ${entry.topic}`}</span
+									>{/if}
+							</td>
+							<td>{entry.description}</td>
+							<td class="nowrap muted">{entry.start ? `${entry.start}–${entry.end}` : ''}</td>
+							<td class="num">{formatHours(entry.hours)}</td>
+							<td class="num">
+								{#if entry.invoiceId}
+									<a class="badge paid" href="/invoices/{entry.invoiceId}">{entry.invoiceNumber}</a>
+								{/if}
+							</td>
+						</tr>
+					{/each}
 				{/each}
 			</tbody>
 			<tfoot>
 				{#each byClient as [name, hours] (name)}
-					<tr class="muted"
-						><td></td><td colspan="2">{name}</td><td class="num">{formatHours(hours)}</td><td
-						></td></tr
-					>
+					<tr class="muted">
+						<td colspan="3">{name}</td><td class="num">{formatHours(hours)}</td><td></td>
+					</tr>
 				{/each}
 				<tr>
-					<td></td><td colspan="2"><strong>Summe</strong></td>
-					<td class="num"><strong>{formatHours(total)}</strong></td><td></td>
+					<td colspan="3"><strong>Summe</strong></td>
+					<td class="num"><strong>{formatHours(sum(data.entries))}</strong></td><td></td>
 				</tr>
 			</tfoot>
 		</table>
@@ -125,33 +124,26 @@
 		display: flex;
 		align-items: center;
 		gap: 0.75rem;
+		margin: 1.75rem 0 0.6rem;
 	}
-	.months strong {
+	.months h2 {
+		margin: 0;
 		min-width: 9rem;
 		text-align: center;
 	}
-	.add {
-		display: grid;
-		grid-template-columns: minmax(9rem, 1fr) 10rem 6rem minmax(12rem, 3fr) auto;
-		gap: 0.75rem;
-		align-items: end;
+	.day td {
+		background: var(--bg);
+		font-weight: 600;
 	}
-	@media (max-width: 52rem) {
-		.add {
-			grid-template-columns: 1fr 1fr;
-		}
-		.what {
-			grid-column: 1 / -1;
-		}
+	.day a {
+		color: var(--text);
+		text-decoration: none;
 	}
-	.list {
-		margin-top: 1.25rem;
+	.day.current td {
+		background: var(--accent-soft);
 	}
 	.nowrap {
 		white-space: nowrap;
-	}
-	.small {
-		padding: 0 0.5rem;
 	}
 	tfoot td {
 		border-bottom: none;

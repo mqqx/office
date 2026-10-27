@@ -75,6 +75,14 @@ const MIGRATIONS = [
 	`
 	ALTER TABLE client ADD COLUMN banks TEXT;
 	ALTER TABLE invoice ADD COLUMN banks TEXT;
+	`,
+	// A topic or project within the client (free text, suggested from earlier entries) and,
+	// optionally, when the work happened as HH:MM; hours stay the billed quantity either way.
+	`
+	ALTER TABLE time_entry ADD COLUMN topic TEXT;
+	ALTER TABLE time_entry ADD COLUMN start_time TEXT;
+	ALTER TABLE time_entry ADD COLUMN end_time TEXT;
+	CREATE INDEX time_entry_day ON time_entry(day);
 	`
 ];
 

@@ -40,6 +40,18 @@ export function nextPeriod(period: { from: string; to: string }): { from: string
 	return { from: addDays(period.from, length), to: addDays(period.to, length) };
 }
 
+/** ISO 8601 week: weeks start on Monday, and week 1 holds the year's first Thursday */
+export function isoWeek(day: string): { year: number; week: number; monday: string } {
+	const weekday = (parseDay(day).getUTCDay() + 6) % 7;
+	const thursday = parseDay(addDays(day, 3 - weekday));
+	const year = thursday.getUTCFullYear();
+	const week = Math.floor((thursday.getTime() - Date.UTC(year, 0, 1)) / 86_400_000 / 7) + 1;
+	return { year, week, monday: addDays(day, -weekday) };
+}
+
+const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+export const formatWeekday = (day: string) => WEEKDAYS[parseDay(day).getUTCDay()];
+
 export const formatDay = (day: string) => {
 	const [y, m, d] = day.split('-');
 	return `${d}.${m}.${y}`;

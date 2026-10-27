@@ -10,7 +10,12 @@ SvelteKit + SQLite (`node:sqlite`), hinter Cloudflare Access, gebaut wie `../tra
 
 - **Einstellungen:** Absender, Bankverbindungen, nächste Rechnungsnummer
 - **Kunden:** Kundennummer, Anschrift, USt-IdNr., Stundensatz, Steuerart, Zahlungsziel
-- **Zeiten:** Stunden pro Kunde und Tag erfassen
+- **Zeiten:** ein Tag als Liste von Zeilen (Kunde, Thema, Zeit, Tätigkeit). Zeit als `1,5`, `1:30`,
+  `90m` oder Spanne `9–10:30`, auf Viertelstunden gerundet. Neue Zeilen übernehmen Kunde und Thema,
+  Themen und Tätigkeiten werden aus früheren Einträgen vorgeschlagen, ein Vortag lässt sich
+  übernehmen, und aus einer Tabelle kopierte Zeilen werden beim Einfügen zu Einträgen.
+  _Auswertung:_ Ø pro Tag und Woche, Stunden je Monat, KW, Kunde und Thema, Wert zum Stundensatz und
+  Suche über alle Einträge mit Anteil an der Zeit
 - **Rechnungen:** Entwurf mit PDF-Vorschau → _Ausstellen_ (nächste Nummer, Inhalt und PDF werden
   eingefroren, erfasste Stunden des Zeitraums gelten als abgerechnet) → _bezahlt_. Stornieren lässt
   die Nummer stehen und gibt die Stunden wieder frei. _Für Folgemonat kopieren_ schiebt den
