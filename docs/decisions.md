@@ -213,6 +213,6 @@ dependency running script in the page, or code that gets into the container. So:
 - **The container** runs `read_only`, with every capability dropped and `no-new-privileges`: it
   writes only `/data`, and Typst sets PDFs to stdout without a temporary file.
 
-Checked by driving the production build in Chromium through every page, a draft invoice with its
-preview included, with no violation logged. Rejected: checking the owner's email in the app as
+The Playwright suite (`npm run e2e`, run by every release) drives the production build through
+every page, a draft invoice with its preview included, and fails on any violation logged. Rejected: checking the owner's email in the app as
 well. It would only catch a wrong Access policy, and the policy is one person's to keep.

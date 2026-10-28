@@ -32,7 +32,13 @@ Ausgestellte PDFs liegen in der Datenbank. Wer `data/office.db` sichert, sichert
 npm install
 npm run dev          # http://localhost:5173, meldet sich als DEV_USER aus .env an
 npm test && npm run check && npm run lint
+npm run e2e          # Browser-Tests gegen den Produktions-Build (Playwright)
 ```
+
+`npm run e2e` baut die App und startet sie wie auf dem Host: hinter einem Ersatz für Cloudflare
+Access (ein Wegwerf-Signaturschlüssel, `e2e/serve.ts`) und einem Proxy, der `x-forwarded-proto`
+setzt. Ein Test schlägt fehl, sobald eine Seite einen CSP-Verstoß meldet; `ops/release.sh` führt
+sie vor jedem Release aus.
 
 Lokal braucht es `typst` im PATH (`brew install typst`); das Image bringt eine gepinnte Version mit.
 
