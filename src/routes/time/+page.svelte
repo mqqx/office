@@ -3,6 +3,7 @@
 	import TimeTabs from '#lib/components/TimeTabs.svelte';
 	import { formatDay, formatMonth, formatWeekday } from '#lib/days.ts';
 	import { formatHours } from '#lib/money.ts';
+	import { dayWarnings } from '#lib/worktime.ts';
 	import type { TimeEntry } from '#lib/server/time.ts';
 	import type { PageProps } from './$types';
 
@@ -66,9 +67,13 @@
 			</thead>
 			<tbody>
 				{#each days as [day, list] (day)}
+					{@const warnings = dayWarnings(list)}
 					<tr class="day" class:current={day === data.day}>
 						<td colspan="3">
 							<a href="?day={day}">{formatWeekday(day)} {formatDay(day)}</a>
+							{#if warnings.length}
+								<span class="warn">⚠ {warnings.join(' ')}</span>
+							{/if}
 						</td>
 						<td class="num"><strong>{formatHours(sum(list))}</strong></td>
 						<td></td>
@@ -140,6 +145,12 @@
 	.day a {
 		color: var(--text);
 		text-decoration: none;
+	}
+	.warn {
+		margin-left: 0.75rem;
+		font-weight: 400;
+		font-size: 0.85rem;
+		color: var(--warn);
 	}
 	.day.current td {
 		background: var(--accent-soft);

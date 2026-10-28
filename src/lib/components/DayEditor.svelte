@@ -4,6 +4,7 @@
 	import { addDays, formatDay, formatWeekday } from '#lib/days.ts';
 	import { formatDuration, parseDuration, parsePastedRows } from '#lib/duration.ts';
 	import { formatHours } from '#lib/money.ts';
+	import { dayWarnings } from '#lib/worktime.ts';
 	import type { Client } from '#lib/server/clients.ts';
 	import type { TimeEntry } from '#lib/server/time.ts';
 
@@ -76,10 +77,13 @@
 		return last && isBlank(last) ? list : [...list, blank(last)];
 	}
 
-	const hours = $derived(
-		billed.reduce((sum, e) => sum + e.hours, 0) +
-			rows.reduce((sum, r) => sum + (parseDuration(r.time)?.hours ?? 0), 0)
-	);
+	/** Every block of the day as typed so far, billed ones included */
+	const spans = $derived([
+		...billed,
+		...rows.map((r) => parseDuration(r.time)).filter((d) => d !== null)
+	]);
+	const hours = $derived(spans.reduce((sum, s) => sum + s.hours, 0));
+	const warnings = $derived(dayWarnings(spans));
 	const clientTopics = $derived(
 		Map.groupBy(topics, (t) => String(t.clientId)) as Map<string, typeof topics>
 	);
@@ -230,6 +234,12 @@
 		{#each descriptions as d (d)}<option value={d}></option>{/each}
 	</datalist>
 
+	{#if warnings.length}
+		<ul class="warnings">
+			{#each warnings as warning (warning)}<li>{warning}</li>{/each}
+		</ul>
+	{/if}
+
 	<div class="foot">
 		<button>Tag speichern</button>
 		<strong>{formatHours(hours)} h</strong>
@@ -247,6 +257,13 @@
 </form>
 
 <style>
+	.warnings {
+		margin: 0.75rem 0 0;
+		padding: 0.5rem 0.9rem 0.5rem 1.9rem;
+		background: var(--warn-soft);
+		color: var(--warn);
+		border-radius: 8px;
+	}
 	.bar {
 		display: flex;
 		align-items: center;
