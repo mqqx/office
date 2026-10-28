@@ -37,6 +37,7 @@ The code is generic and so is this file: no client names, no real figures.
 | [D14](#d14) | A suggestion's topic comes from its titles, not from the project             |                                                                |
 | [D15](#d15) | A sync covers every day from the newest entry up to today                    |                                                                |
 | [D16](#d16) | Haiku words suggestions in German and picks their topic                      |                                                                |
+| [D17](#d17) | Tracked time reads as hours and minutes, invoices stay decimal               |                                                                |
 
 ---
 
@@ -174,3 +175,10 @@ project means which topic. It costs a fraction of a cent per sync and runs only 
 unattended, which answers [D5](#d5)'s concern. Without a key, on an error or a refusal, the rule-
 based text and topic stay, with a notice. Commit titles and recent entries leave the server for the
 Claude API for this.
+
+### <a id="d17"></a>D17 — Tracked time reads as hours and minutes, invoices stay decimal
+
+Decimal hours like 2,25 have to be converted in one's head; "2h 15m" doesn't. Durations in the time
+views, stats, warnings and the open hours on the start page show as hours and minutes, and the time
+field reads them back. Invoices and accounting keep decimal hours, because the invoice quantity is
+multiplied by the hourly rate and that's how the customer's documents show it.

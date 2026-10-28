@@ -54,11 +54,16 @@ export function parseDuration(input: string): Duration | null {
 	return rounded > 0 && rounded <= 24 ? { hours: rounded, start: null, end: null } : null;
 }
 
+/** Hours as hours and minutes, "2h 15m", "45m", "8h": easier to read than 2,25 */
+export function formatTime(hours: number): string {
+	const minutes = Math.round(hours * 60);
+	const [h, m] = [Math.floor(minutes / 60), minutes % 60];
+	return h && m ? `${h}h ${m}m` : h ? `${h}h` : `${m}m`;
+}
+
 /** How a stored entry reads back in the time field: its span if it has one, else its hours */
 export function formatDuration(entry: { hours: number; start: string | null; end: string | null }) {
-	return entry.start && entry.end
-		? `${entry.start}–${entry.end}`
-		: String(entry.hours).replace('.', ',');
+	return entry.start && entry.end ? `${entry.start}–${entry.end}` : formatTime(entry.hours);
 }
 
 /**

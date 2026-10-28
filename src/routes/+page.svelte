@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { formatDay } from '#lib/days.ts';
-	import { formatEuro, formatHours } from '#lib/money.ts';
+	import { formatTime } from '#lib/duration.ts';
+	import { formatEuro } from '#lib/money.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -74,7 +75,7 @@
 				{#each data.unbilled as row (row.clientId)}
 					<tr>
 						<td>{row.clientName}</td>
-						<td class="num">{formatHours(row.hours)} Std.</td>
+						<td class="num">{formatTime(row.hours)}</td>
 					</tr>
 				{/each}
 			</tbody>

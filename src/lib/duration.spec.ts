@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isoWeek } from './days.ts';
-import { formatDuration, parseDuration, parsePastedRows } from './duration.ts';
+import { formatDuration, formatTime, parseDuration, parsePastedRows } from './duration.ts';
 
 const hours = (h: number) => ({ hours: h, start: null, end: null });
 
@@ -42,7 +42,20 @@ describe('parseDuration', () => {
 describe('formatDuration', () => {
 	it('shouldShowTheSpan_whenEntryHasOne', () => {
 		expect(formatDuration({ hours: 1.5, start: '09:00', end: '10:30' })).toBe('09:00–10:30');
-		expect(formatDuration(hours(1.25))).toBe('1,25');
+		expect(formatDuration(hours(1.25))).toBe('1h 15m');
+	});
+});
+
+describe('formatTime', () => {
+	it('shouldShowHoursAndMinutes_whenGivenDecimalHours', () => {
+		expect(formatTime(2.25)).toBe('2h 15m');
+		expect(formatTime(0.75)).toBe('45m');
+		expect(formatTime(8)).toBe('8h');
+		expect(formatTime(152.5)).toBe('152h 30m');
+	});
+
+	it('shouldReadBackTheSameHours_whenParsed', () => {
+		expect(parseDuration(formatTime(1.25))?.hours).toBe(1.25);
 	});
 });
 

@@ -1,4 +1,4 @@
-import { formatHours } from './money.ts';
+import { formatTime } from './duration.ts';
 
 /** One block of work on a day; start and end as HH:MM when it was logged as a span */
 export interface Span {
@@ -40,7 +40,7 @@ export function overlaps(spans: Span[]): [number, number][] {
 export function dayWarnings(spans: Span[]): string[] {
 	const warnings: string[] = [];
 	const hours = spans.reduce((sum, s) => sum + s.hours, 0);
-	if (hours > 8) warnings.push(`${formatHours(hours)} h Arbeitszeit, mehr als 8 h.`);
+	if (hours > 8) warnings.push(`${formatTime(hours)} Arbeitszeit, mehr als 8 h.`);
 
 	if (!spans.length || spans.some((s) => !s.start || !s.end)) return warnings;
 	const blocks = spans.map((s) => interval(s)!).sort((a, b) => a[0] - b[0]);

@@ -12,7 +12,7 @@ describe('dayWarnings', () => {
 
 	it('shouldWarn_whenDayExceedsEightHours', () => {
 		expect(dayWarnings([{ start: null, end: null, hours: 8.25 }])).toEqual([
-			'8,25 h Arbeitszeit, mehr als 8 h.'
+			'8h 15m Arbeitszeit, mehr als 8 h.'
 		]);
 	});
 
@@ -24,7 +24,7 @@ describe('dayWarnings', () => {
 
 	it('shouldAskFor45Minutes_whenDayExceedsNineHours', () => {
 		expect(dayWarnings([span('07:00', '12:00', 5), span('12:30', '17:15', 4.75)])).toEqual([
-			'9,75 h Arbeitszeit, mehr als 8 h.',
+			'9h 45m Arbeitszeit, mehr als 8 h.',
 			'30 min Pause; bei mehr als 9 h sind 45 min nötig.'
 		]);
 	});

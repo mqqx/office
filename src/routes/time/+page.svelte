@@ -2,7 +2,7 @@
 	import DayEditor from '#lib/components/DayEditor.svelte';
 	import TimeTabs from '#lib/components/TimeTabs.svelte';
 	import { formatDay, formatMonth, formatWeekday } from '#lib/days.ts';
-	import { formatHours } from '#lib/money.ts';
+	import { formatTime } from '#lib/duration.ts';
 	import { dayLines, dayWarnings } from '#lib/worktime.ts';
 	import type { TimeEntry } from '#lib/server/time.ts';
 	import type { PageProps } from './$types';
@@ -61,7 +61,7 @@
 	<div class="card table-wrap">
 		<table>
 			<thead>
-				<tr><th>Zeit</th><th>Thema</th><th>Tätigkeit</th><th class="num">Std.</th><th></th></tr>
+				<tr><th>Zeit</th><th>Thema</th><th>Tätigkeit</th><th class="num">Dauer</th><th></th></tr>
 			</thead>
 			<tbody>
 				{#each days as [day, list] (day)}
@@ -76,14 +76,14 @@
 								<span class="warn">⚠ {warnings.join(' ')}</span>
 							{/if}
 						</td>
-						<td class="num"><strong>{formatHours(sum(list))}</strong></td>
+						<td class="num"><strong>{formatTime(sum(list))}</strong></td>
 						<td></td>
 					</tr>
 					{#each dayLines(list) as line (line.key)}
 						{#if line.kind === 'client'}
 							<tr class="client">
 								<td colspan="3">{line.clientName}</td>
-								<td class="num">{formatHours(line.hours)}</td>
+								<td class="num">{formatTime(line.hours)}</td>
 								<td></td>
 							</tr>
 						{:else if line.kind === 'break'}
@@ -91,7 +91,7 @@
 								<td colspan="5">
 									Pause · {line.minutes < 60
 										? `${line.minutes} min`
-										: `${formatHours(line.minutes / 60)} h`}
+										: formatTime(line.minutes / 60)}
 								</td>
 							</tr>
 						{:else}
@@ -100,7 +100,7 @@
 								<td class="nowrap muted">{entry.start ? `${entry.start}–${entry.end}` : ''}</td>
 								<td class="nowrap muted">{entry.topic ?? ''}</td>
 								<td>{entry.description}</td>
-								<td class="num">{formatHours(entry.hours)}</td>
+								<td class="num">{formatTime(entry.hours)}</td>
 								<td class="num">
 									{#if entry.invoiceId}
 										<a class="badge paid" href="/invoices/{entry.invoiceId}"
@@ -118,12 +118,12 @@
 			<tfoot>
 				{#each byClient as [name, hours] (name)}
 					<tr class="muted">
-						<td colspan="3">{name}</td><td class="num">{formatHours(hours)}</td><td></td>
+						<td colspan="3">{name}</td><td class="num">{formatTime(hours)}</td><td></td>
 					</tr>
 				{/each}
 				<tr>
 					<td colspan="3"><strong>Summe</strong></td>
-					<td class="num"><strong>{formatHours(sum(data.entries))}</strong></td><td></td>
+					<td class="num"><strong>{formatTime(sum(data.entries))}</strong></td><td></td>
 				</tr>
 			</tfoot>
 		</table>

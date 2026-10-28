@@ -1,7 +1,8 @@
 <script lang="ts">
 	import TimeTabs from '#lib/components/TimeTabs.svelte';
 	import { formatDay, formatMonth, formatWeekday } from '#lib/days.ts';
-	import { formatEuro, formatHours } from '#lib/money.ts';
+	import { formatTime } from '#lib/duration.ts';
+	import { formatEuro } from '#lib/money.ts';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -44,18 +45,18 @@
 </form>
 
 <div class="tiles">
-	<div class="card tile"><span>Stunden</span><strong>{formatHours(s.hours)}</strong></div>
+	<div class="card tile"><span>Stunden</span><strong>{formatTime(s.hours)}</strong></div>
 	<div class="card tile"><span>Arbeitstage</span><strong>{s.days}</strong></div>
-	<div class="card tile"><span>Ø pro Tag</span><strong>{formatHours(s.perDay)} h</strong></div>
+	<div class="card tile"><span>Ø pro Tag</span><strong>{formatTime(s.perDay)}</strong></div>
 	<div class="card tile">
-		<span>Ø pro Woche</span><strong>{formatHours(s.perWeek)} h</strong><small>Ø Tag × 5</small>
+		<span>Ø pro Woche</span><strong>{formatTime(s.perWeek)}</strong><small>Ø Tag × 5</small>
 	</div>
 	<div class="card tile">
 		<span>Wert</span><strong>{formatEuro(s.value)}</strong><small>zum Stundensatz</small>
 	</div>
 	{#if searching}
 		<div class="card tile hit">
-			<span>„{s.query}“</span><strong>{formatHours(s.hitHours)} h</strong>
+			<span>„{s.query}“</span><strong>{formatTime(s.hitHours)}</strong>
 			<small>{share(s.hitHours, s.hours)} · {s.hits.length} Einträge</small>
 		</div>
 	{/if}
@@ -69,7 +70,7 @@
 				<table>
 					<thead>
 						<tr>
-							<th>Monat</th><th class="num">Tage</th><th class="num">Std.</th>
+							<th>Monat</th><th class="num">Tage</th><th class="num">Dauer</th>
 							<th class="num">Ø/Tag</th><th class="num">Wert</th>
 							{#if searching}<th class="num">Treffer</th>{/if}
 						</tr>
@@ -79,11 +80,11 @@
 							<tr>
 								<td><a href="/time?month={m.key}">{formatMonth(m.key)}</a></td>
 								<td class="num">{m.days}</td>
-								<td class="num">{formatHours(m.hours)}</td>
-								<td class="num">{formatHours(m.hours / m.days)}</td>
+								<td class="num">{formatTime(m.hours)}</td>
+								<td class="num">{formatTime(m.hours / m.days)}</td>
 								<td class="num">{formatEuro(m.value)}</td>
 								{#if searching}
-									<td class="num">{formatHours(m.hitHours)} · {share(m.hitHours, m.hours)}</td>
+									<td class="num">{formatTime(m.hitHours)} · {share(m.hitHours, m.hours)}</td>
 								{/if}
 							</tr>
 						{/each}
@@ -96,7 +97,7 @@
 			<div class="card table-wrap">
 				<table>
 					<thead>
-						<tr><th>Kunde · Thema</th><th class="num">Std.</th><th class="num">Anteil</th></tr>
+						<tr><th>Kunde · Thema</th><th class="num">Dauer</th><th class="num">Anteil</th></tr>
 					</thead>
 					<tbody>
 						{#each s.groups as g (g.key)}
@@ -104,7 +105,7 @@
 								<td
 									>{g.clientName}{#if g.topic}<span class="muted">{` · ${g.topic}`}</span>{/if}</td
 								>
-								<td class="num">{formatHours(g.hours)}</td>
+								<td class="num">{formatTime(g.hours)}</td>
 								<td class="num">{share(g.hours, s.hours)}</td>
 							</tr>
 						{/each}
@@ -120,7 +121,7 @@
 			<div class="card table-wrap">
 				<table>
 					<thead>
-						<tr><th>Tag</th><th>Kunde · Thema</th><th>Tätigkeit</th><th class="num">Std.</th></tr>
+						<tr><th>Tag</th><th>Kunde · Thema</th><th>Tätigkeit</th><th class="num">Dauer</th></tr>
 					</thead>
 					<tbody>
 						{#each s.hits as hit, i (i)}
@@ -133,7 +134,7 @@
 										>{/if}</td
 								>
 								<td>{hit.description}</td>
-								<td class="num">{formatHours(hit.hours)}</td>
+								<td class="num">{formatTime(hit.hours)}</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -149,7 +150,7 @@
 		<table>
 			<thead>
 				<tr>
-					<th>KW</th><th>Zeitraum</th><th class="num">Tage</th><th class="num">Std.</th>
+					<th>KW</th><th>Zeitraum</th><th class="num">Tage</th><th class="num">Dauer</th>
 					<th class="num">Ø/Tag</th>
 					{#if searching}<th class="num">Treffer</th><th class="num">Anteil</th>{/if}
 				</tr>
@@ -162,10 +163,10 @@
 							<a href="/time?day={w.from}">{shortDay(w.from)}–{shortDay(w.to)}</a>
 						</td>
 						<td class="num">{w.days}</td>
-						<td class="num">{formatHours(w.hours)}</td>
-						<td class="num">{formatHours(w.hours / w.days)}</td>
+						<td class="num">{formatTime(w.hours)}</td>
+						<td class="num">{formatTime(w.hours / w.days)}</td>
 						{#if searching}
-							<td class="num">{formatHours(w.hitHours)}</td>
+							<td class="num">{formatTime(w.hitHours)}</td>
 							<td class="num">{share(w.hitHours, w.hours)}</td>
 						{/if}
 					</tr>

@@ -2,8 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { addDays, formatDay, formatWeekday } from '#lib/days.ts';
-	import { formatDuration, parseDuration, parsePastedRows } from '#lib/duration.ts';
-	import { formatHours } from '#lib/money.ts';
+	import { formatDuration, formatTime, parseDuration, parsePastedRows } from '#lib/duration.ts';
 	import { dayWarnings } from '#lib/worktime.ts';
 	import type { Client } from '#lib/server/clients.ts';
 	import type { TimeEntry } from '#lib/server/time.ts';
@@ -243,7 +242,7 @@
 						<a href="?day={d.day}"
 							>{formatWeekday(d.day)}
 							{formatDay(d.day)} · {d.count}
-							{d.count === 1 ? 'Vorschlag' : 'Vorschläge'} · {formatHours(d.hours)} h</a
+							{d.count === 1 ? 'Vorschlag' : 'Vorschläge'} · {formatTime(d.hours)}</a
 						>
 					{/each}
 				</p>
@@ -260,7 +259,7 @@
 	{#each billed as entry (entry.id)}
 		<div class="row billed">
 			<span>{entry.clientName}{entry.topic ? ` · ${entry.topic}` : ''}</span>
-			<span class="num">{formatHours(entry.hours)} h</span>
+			<span class="num">{formatTime(entry.hours)}</span>
 			<span>{entry.description}</span>
 			{#if entry.invoiceId}
 				<a class="badge paid" href="/invoices/{entry.invoiceId}">{entry.invoiceNumber}</a>
@@ -296,7 +295,7 @@
 				aria-invalid={r.time.trim() !== '' && !duration}
 			/>
 			<span class="hours num" class:error={r.time.trim() !== '' && !duration}>
-				{duration ? `${formatHours(duration.hours)} h` : r.time.trim() ? '?' : ''}
+				{duration ? formatTime(duration.hours) : r.time.trim() ? '?' : ''}
 			</span>
 			<input
 				name="description"
@@ -343,7 +342,7 @@
 
 	<div class="foot">
 		<button>Tag speichern</button>
-		<strong>{formatHours(hours)} h</strong>
+		<strong>{formatTime(hours)}</strong>
 		{#if problem}
 			<span class="error">{problem}</span>
 		{:else if saved}
