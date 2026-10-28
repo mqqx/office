@@ -20,6 +20,18 @@ function interval(span: Span): [number, number] | null {
 	return [from, to > from ? to : to + 1440];
 }
 
+/** In order of time: those with a span by its start, then the others as they were */
+export function inOrder<T>(items: T[], spanOf: (item: T) => Span | null): T[] {
+	const at = (item: T) => {
+		const span = spanOf(item);
+		return span && interval(span);
+	};
+	return items
+		.map((item, i) => ({ item, i, at: at(item) }))
+		.sort((a, b) => (a.at && b.at ? a.at[0] - b.at[0] : a.at ? -1 : b.at ? 1 : a.i - b.i))
+		.map(({ item }) => item);
+}
+
 /** Every pair of spans whose times overlap, as indexes into the list */
 export function overlaps(spans: Span[]): [number, number][] {
 	const pairs: [number, number][] = [];
@@ -35,25 +47,25 @@ export function overlaps(spans: Span[]): [number, number][] {
 /**
  * What a day breaks of the working-time limits (ArbZG §§ 3, 4): more than 8 hours of work,
  * or too little break — 30 minutes past 6 hours, 45 past 9, counting only gaps of at least
- * 15 minutes. Breaks can only be judged when every block has its times.
+ * 15 minutes. Breaks can only be judged when every block has its times. Overlapping times
+ * matter only within one client (D20); blocks across clients may overlap.
  */
-export function dayWarnings(spans: Span[]): string[] {
+export function dayWarnings(spans: (Span & { clientId?: number })[]): string[] {
 	const warnings: string[] = [];
 	const hours = spans.reduce((sum, s) => sum + s.hours, 0);
 	if (hours > 8) warnings.push(`${formatTime(hours)} Arbeitszeit, mehr als 8 h.`);
+	if (overlaps(spans).some(([a, b]) => spans[a].clientId === spans[b].clientId))
+		warnings.push('Zeiten desselben Kunden überschneiden sich.');
 
 	if (!spans.length || spans.some((s) => !s.start || !s.end)) return warnings;
 	const blocks = spans.map((s) => interval(s)!).sort((a, b) => a[0] - b[0]);
 
 	let breakMinutes = 0;
-	let overlap = false;
 	let end = blocks[0][1];
 	for (const [from, to] of blocks.slice(1)) {
-		if (from < end) overlap = true;
-		else if (from - end >= 15) breakMinutes += from - end;
+		if (from - end >= 15) breakMinutes += from - end;
 		end = Math.max(end, to);
 	}
-	if (overlap) warnings.push('Zeiten überschneiden sich.');
 
 	const required = hours > 9 ? 45 : hours > 6 ? 30 : 0;
 	if (breakMinutes < required)
@@ -76,9 +88,10 @@ export type DayLine<T> =
 export function dayLines<T extends Span & { id: number; clientId: number; clientName: string }>(
 	entries: T[]
 ): DayLine<T>[] {
-	const sorted = entries
-		.map((entry, i) => ({ entry, i, at: interval(entry) }))
-		.sort((a, b) => (a.at && b.at ? a.at[0] - b.at[0] : a.at ? -1 : b.at ? 1 : a.i - b.i));
+	const sorted = inOrder(entries, (entry) => entry).map((entry) => ({
+		entry,
+		at: interval(entry)
+	}));
 	const lines: DayLine<T>[] = [];
 	let heading = null as Extract<DayLine<T>, { kind: 'client' }> | null;
 	let end: number | null = null;

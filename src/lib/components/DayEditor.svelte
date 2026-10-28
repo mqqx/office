@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
+	import { tick } from 'svelte';
 	import { addDays, formatDay, formatWeekday } from '#lib/days.ts';
 	import { formatDuration, formatTime, parseDuration, parsePastedRows } from '#lib/duration.ts';
-	import { dayWarnings } from '#lib/worktime.ts';
+	import { dayWarnings, inOrder, overlaps, type Span } from '#lib/worktime.ts';
 	import type { Client } from '#lib/server/clients.ts';
 	import type { TimeEntry } from '#lib/server/time.ts';
 	import type { DaySuggestion } from '#lib/suggest.ts';
@@ -73,8 +74,27 @@
 	// The editor is keyed on the day's entries, so these props are its starting point only
 	// svelte-ignore state_referenced_locally
 	let rows = $state<Row[]>(
-		withBlank((submitted ?? entries.filter((e) => !locked(e)).map(fromEntry)).map(row))
+		withBlank(sorted(submitted ?? entries.filter((e) => !locked(e)).map(fromEntry)).map(row))
 	);
+
+	/** Rows in order of time, those without a span after them as they were */
+	function sorted<T extends Fields>(list: T[]): T[] {
+		return inOrder(list, (r) => parseDuration(r.time));
+	}
+
+	/**
+	 * Once focus leaves a row, the rows fall into order of time: not while typing, so nothing
+	 * moves under the cursor. Focus goes on where it was headed, wherever that row ends up.
+	 */
+	async function settle(event: FocusEvent) {
+		const next = event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
+		if (next && (event.currentTarget as HTMLElement).contains(next)) return;
+		const order = sorted(rows);
+		if (order.every((r, i) => r.id === rows[i].id)) return;
+		rows = order;
+		await tick();
+		if (next && document.activeElement !== next) next.focus();
+	}
 
 	function withBlank(list: Row[]): Row[] {
 		const last = list.at(-1);
@@ -84,9 +104,37 @@
 	/** Every block of the day as typed so far, billed ones included */
 	const spans = $derived([
 		...billed,
-		...rows.map((r) => parseDuration(r.time)).filter((d) => d !== null)
+		...rows.flatMap((r) => {
+			const duration = parseDuration(r.time);
+			return duration ? [{ ...duration, clientId: Number(r.clientId) }] : [];
+		})
 	]);
 	const hours = $derived(spans.reduce((sum, s) => sum + s.hours, 0));
+
+	/**
+	 * Rows whose times overlap another block of the same client, billed ones included, which the
+	 * save refuses (D10): what with. Across clients times may overlap (D20).
+	 */
+	const clashes = $derived.by(() => {
+		const blocks = [
+			...billed.map((e) => ({ span: e as Span, clientId: String(e.clientId), row: null })),
+			...rows.map((r) => ({ span: parseDuration(r.time), clientId: r.clientId, row: r.id }))
+		].filter((b): b is typeof b & { span: Span } => b.span !== null);
+		const found = new Map<number, { with: string[] }>();
+		for (const [a, b] of overlaps(blocks.map((b) => b.span))) {
+			if (blocks[a].clientId !== blocks[b].clientId) continue;
+			for (const [self, other] of [
+				[blocks[a], blocks[b]],
+				[blocks[b], blocks[a]]
+			]) {
+				if (self.row === null) continue;
+				const clash = found.get(self.row) ?? { with: [] };
+				clash.with.push(formatDuration(other.span));
+				found.set(self.row, clash);
+			}
+		}
+		return found;
+	});
 	const warnings = $derived(dayWarnings(spans));
 	const clientTopics = $derived(
 		Map.groupBy(topics, (t) => String(t.clientId)) as Map<string, typeof topics>
@@ -106,10 +154,9 @@
 	}
 
 	function copyPrevious() {
-		rows = withBlank([
-			...rows.filter((r) => !isBlank(r)),
-			...copyFrom.map((e) => row(fromEntry(e)))
-		]);
+		rows = withBlank(
+			sorted([...rows.filter((r) => !isBlank(r)), ...copyFrom.map((e) => row(fromEntry(e)))])
+		);
 	}
 
 	const sync = gitlabSync;
@@ -274,7 +321,8 @@
 	</div>
 	{#each rows as r, i (r.id)}
 		{@const duration = parseDuration(r.time)}
-		<div class="row" oninput={() => typed(i)} onpaste={(e) => paste(e, i)}>
+		{@const clash = clashes.get(r.id)}
+		<div class="row" oninput={() => typed(i)} onpaste={(e) => paste(e, i)} onfocusout={settle}>
 			<select name="clientId" bind:value={r.clientId} aria-label="Kunde">
 				{#each clients as client (client.id)}
 					<option value={String(client.id)}>{client.name}</option>
@@ -293,6 +341,8 @@
 				placeholder="1,5 · 9–10:30"
 				aria-label="Zeit"
 				aria-invalid={r.time.trim() !== '' && !duration}
+				class:clash={!!clash}
+				title={clash ? `Überschneidet sich mit ${clash.with.join(', ')}` : undefined}
 			/>
 			<span class="hours num" class:error={r.time.trim() !== '' && !duration}>
 				{duration ? formatTime(duration.hours) : r.time.trim() ? '?' : ''}
@@ -440,6 +490,10 @@
 	}
 	[aria-invalid='true'] {
 		border-color: var(--bad);
+	}
+	.clash {
+		border-color: var(--bad);
+		background: var(--bad-soft);
 	}
 	.tools {
 		display: flex;

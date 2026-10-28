@@ -30,7 +30,7 @@ The code is generic and so is this file: no client names, no real figures.
 | [D7](#d7)   | Hours billed before the app are flagged, not given invoices                  |                                                                |
 | [D8](#d8)   | A client's hourly rate changes from a date                                   |                                                                |
 | [D9](#d9)   | Working-time limits warn, they don't block                                   |                                                                |
-| [D10](#d10) | Overlapping times of one client can't be saved                               |                                                                |
+| [D10](#d10) | Overlapping times of one client can't be saved                               | [D20](#d20) (across clients)                                   |
 | [D11](#d11) | The books combine bookings and app invoices, and show capped hours           |                                                                |
 | [D12](#d12) | The month list reads a day in order of time, with client headings and breaks |                                                                |
 | [D13](#d13) | Entries are suggested from GitLab activity by fixed rules, without AI        | [D14](#d14) (topic), [D15](#d15) (days), [D16](#d16) (wording) |
@@ -40,6 +40,7 @@ The code is generic and so is this file: no client names, no real figures.
 | [D17](#d17) | Tracked time reads as hours and minutes, invoices stay decimal               |                                                                |
 | [D18](#d18) | A sync starts at the open day when that lies before the newest entry         |                                                                |
 | [D19](#d19) | A strict CSP and a locked-down container on top of Cloudflare Access         |                                                                |
+| [D20](#d20) | The day editor falls into order of time and marks overlapping times          |                                                                |
 
 ---
 
@@ -113,6 +114,9 @@ it shouldn't have.
 Two spans of the same client that overlap are always a typo, and they inflate billed hours. Saving
 the day is refused, also against already billed entries of that day. Overlaps across clients, and
 those in billed history, only warn: history was billed that way and stays as it is.
+
+_Superseded across clients by [D20](#d20): times of different clients may overlap without a
+warning._
 
 ### <a id="d11"></a>D11 — The books combine bookings and app invoices, and show capped hours
 
@@ -216,3 +220,18 @@ dependency running script in the page, or code that gets into the container. So:
 The Playwright suite (`npm run e2e`, run by every release) drives the production build through
 every page, a draft invoice with its preview included, and fails on any violation logged. Rejected: checking the owner's email in the app as
 well. It would only catch a wrong Access policy, and the policy is one person's to keep.
+
+---
+
+## 2026-10-28 · Day editor, again
+
+### <a id="d20"></a>D20 — The day editor falls into order of time and marks overlapping times
+
+Rows typed out of order read like the spreadsheet they replaced, not like the day, and an overlap
+only showed as one warning under the editor without saying which rows. The rows now sort by start
+as the month list does ([D12](#d12)), rows without times after them, once focus leaves a row:
+sorting on every keystroke would move the row being typed in. Overlaps matter only within one
+client: a time that overlaps another block of its client, billed ones included, is marked and
+names what it overlaps, since the save refuses it ([D10](#d10)). Across clients times may overlap
+without a mark or a warning, also in the month list; two clients can share an hour, a call for
+one while a build runs for the other.

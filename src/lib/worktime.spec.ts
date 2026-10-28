@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayLines, dayWarnings, overlaps } from './worktime.ts';
+import { dayLines, dayWarnings, inOrder, overlaps } from './worktime.ts';
 
 const span = (start: string, end: string, hours: number) => ({ start, end, hours });
 
@@ -45,10 +45,22 @@ describe('dayWarnings', () => {
 		);
 	});
 
-	it('shouldWarn_whenSpansOverlap', () => {
-		expect(dayWarnings([span('08:00', '10:00', 2), span('09:30', '11:00', 1.5)])).toEqual([
-			'Zeiten überschneiden sich.'
-		]);
+	it('shouldWarn_whenSpansOfOneClientOverlap', () => {
+		expect(
+			dayWarnings([
+				{ ...span('08:00', '10:00', 2), clientId: 1 },
+				{ ...span('09:30', '11:00', 1.5), clientId: 1 }
+			])
+		).toEqual(['Zeiten desselben Kunden überschneiden sich.']);
+	});
+
+	it('shouldNotWarn_whenSpansOfDifferentClientsOverlap', () => {
+		expect(
+			dayWarnings([
+				{ ...span('08:00', '10:00', 2), clientId: 1 },
+				{ ...span('09:30', '11:00', 1.5), clientId: 2 }
+			])
+		).toEqual([]);
 	});
 
 	it('shouldCountAcrossMidnight_whenSpanEndsNextDay', () => {
@@ -70,6 +82,35 @@ describe('overlaps', () => {
 		).toEqual([
 			[0, 2],
 			[1, 2]
+		]);
+	});
+});
+
+describe('inOrder', () => {
+	const row = (time: string) => ({
+		time,
+		span: time.includes('-')
+			? span(time.split('-')[0], time.split('-')[1], 1)
+			: time
+				? { start: null, end: null, hours: 1 }
+				: null
+	});
+	const times = (rows: ReturnType<typeof row>[]) => inOrder(rows, (r) => r.span).map((r) => r.time);
+
+	it('shouldSortSpansByStart_whenTypedOutOfOrder', () => {
+		expect(times([row('08:15-10:15'), row('07:45-08:15'), row('14:45-15:00')])).toEqual([
+			'07:45-08:15',
+			'08:15-10:15',
+			'14:45-15:00'
+		]);
+	});
+
+	it('shouldKeepRowsWithoutSpanAfterwards_whenInTheirOrder', () => {
+		expect(times([row('1,5'), row('09:00-10:00'), row(''), row('08:00-09:00')])).toEqual([
+			'08:00-09:00',
+			'09:00-10:00',
+			'1,5',
+			''
 		]);
 	});
 });
