@@ -4,6 +4,7 @@ import { db } from '#lib/server/app.ts';
 import { listClients } from '#lib/server/clients.ts';
 import { isDay, isMonth, text } from '#lib/server/forms.ts';
 import { listTime, previousDay, replaceDay, suggestions } from '#lib/server/time.ts';
+import { overlaps } from '#lib/worktime.ts';
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -52,6 +53,7 @@ export const actions: Actions = {
 		if (!isDay(day)) return fail(400, { problem: 'Kein gültiger Tag.', rows, day });
 
 		const entries = [];
+		const lines: number[] = [];
 		for (const [i, row] of rows.entries()) {
 			// The editor always ends in an empty row
 			if (!row.time && !row.description) continue;
@@ -69,6 +71,23 @@ export const actions: Actions = {
 				start: duration.start,
 				end: duration.end,
 				description: row.description
+			});
+			lines.push(i + 1);
+		}
+
+		// Overlapping times for one client are always a typo; billed entries of the day count too
+		const locked = listTime(db(), day, day).filter((e) => e.invoiceId || e.billedOutside);
+		const spans = [...entries, ...locked];
+		const clash = overlaps(spans).find(
+			([a, b]) => spans[a].clientId === spans[b].clientId && a < entries.length
+		);
+		if (clash) {
+			const [a, b] = clash;
+			const other = b < entries.length ? `Zeile ${lines[b]}` : 'einem abgerechneten Eintrag';
+			return fail(400, {
+				problem: `Zeile ${lines[a]} überschneidet sich mit ${other} desselben Kunden.`,
+				rows,
+				day
 			});
 		}
 		replaceDay(db(), day, entries);

@@ -21,6 +21,8 @@ SvelteKit + SQLite (`node:sqlite`), hinter Cloudflare Access, gebaut wie `../tra
   die Nummer stehen und gibt die Stunden wieder frei. _Für Folgemonat kopieren_ schiebt den
   Zeitraum weiter und zählt „Monat 3 von 24“ auf „Monat 4 von 24“.
 
+Warum etwas so gebaut ist, wie es ist, steht in [DECISIONS.md](DECISIONS.md).
+
 Ausgestellte PDFs liegen in der Datenbank. Wer `data/office.db` sichert, sichert alle Rechnungen.
 
 ```bash

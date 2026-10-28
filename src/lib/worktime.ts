@@ -12,6 +12,26 @@ const minutes = (clock: string) => {
 	return h * 60 + m;
 };
 
+/** Minutes since the day's midnight; a span past midnight ends on the next day */
+function interval(span: Span): [number, number] | null {
+	if (!span.start || !span.end) return null;
+	const from = minutes(span.start);
+	const to = minutes(span.end);
+	return [from, to > from ? to : to + 1440];
+}
+
+/** Every pair of spans whose times overlap, as indexes into the list */
+export function overlaps(spans: Span[]): [number, number][] {
+	const pairs: [number, number][] = [];
+	const intervals = spans.map(interval);
+	intervals.forEach((a, i) =>
+		intervals.slice(i + 1).forEach((b, k) => {
+			if (a && b && a[0] < b[1] && b[0] < a[1]) pairs.push([i, i + 1 + k]);
+		})
+	);
+	return pairs;
+}
+
 /**
  * What a day breaks of the working-time limits (ArbZG §§ 3, 4): more than 8 hours of work,
  * or too little break — 30 minutes past 6 hours, 45 past 9, counting only gaps of at least
@@ -23,14 +43,7 @@ export function dayWarnings(spans: Span[]): string[] {
 	if (hours > 8) warnings.push(`${formatHours(hours)} h Arbeitszeit, mehr als 8 h.`);
 
 	if (!spans.length || spans.some((s) => !s.start || !s.end)) return warnings;
-	const blocks = spans
-		.map((s) => {
-			const from = minutes(s.start!);
-			const to = minutes(s.end!);
-			// A span past midnight ends on the next day
-			return [from, to > from ? to : to + 1440];
-		})
-		.sort((a, b) => a[0] - b[0]);
+	const blocks = spans.map((s) => interval(s)!).sort((a, b) => a[0] - b[0]);
 
 	let breakMinutes = 0;
 	let overlap = false;
