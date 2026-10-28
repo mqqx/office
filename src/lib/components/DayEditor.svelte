@@ -7,7 +7,8 @@
 	import { dayWarnings } from '#lib/worktime.ts';
 	import type { Client } from '#lib/server/clients.ts';
 	import type { TimeEntry } from '#lib/server/time.ts';
-	import type { Suggestion } from '#lib/suggest.ts';
+	import type { DaySuggestion } from '#lib/suggest.ts';
+	import { gitlabSync } from './gitlab-sync.svelte.ts';
 
 	interface Fields {
 		clientId: string;
@@ -112,33 +113,18 @@
 		]);
 	}
 
-	let suggested = $state<Suggestion[] | null>(null);
-	let unmatched = $state<string[]>([]);
-	let activities = $state(0);
-	let suggesting = $state(false);
-	let suggestProblem = $state<string | null>(null);
+	const sync = gitlabSync;
 	const clientName = (id: number) => clients.find((c) => c.id === id)?.name ?? '?';
-
-	async function loadSuggestions() {
-		suggesting = true;
-		suggestProblem = null;
-		try {
-			const res = await fetch(`/time/suggestions?day=${day}`, {
-				headers: { accept: 'application/json' }
-			});
-			const body = await res.json().catch(() => null);
-			if (!res.ok)
-				throw new Error(body?.message ?? `GitLab-Abgleich fehlgeschlagen (${res.status})`);
-			({ suggestions: suggested, unmatched, activities } = body);
-		} catch (e) {
-			suggestProblem = e instanceof Error ? e.message : String(e);
-		} finally {
-			suggesting = false;
-		}
-	}
+	const suggested = $derived(sync.suggestions?.filter((s) => s.day === day) ?? []);
+	/** Other days with suggestions, to go to */
+	const otherDays = $derived(
+		[...Map.groupBy(sync.suggestions?.filter((s) => s.day !== day) ?? [], (s) => s.day)].map(
+			([d, list]) => ({ day: d, count: list.length, hours: list.reduce((h, s) => h + s.hours, 0) })
+		)
+	);
 
 	/** A suggestion becomes an ordinary row, placed by its start among the rows with times */
-	function accept(s: Suggestion) {
+	function accept(s: DaySuggestion) {
 		const at = rows.findIndex((r) => {
 			const start = parseDuration(r.time)?.start;
 			return isBlank(r) || (!!start && start > s.start);
@@ -153,16 +139,7 @@
 				description: s.description
 			})
 		);
-		suggested = suggested?.filter((x) => x.key !== s.key) ?? null;
-	}
-
-	async function dismiss(s: Suggestion) {
-		suggested = suggested?.filter((x) => x.key !== s.key) ?? null;
-		await fetch('/time/suggestions', {
-			method: 'POST',
-			headers: { 'content-type': 'application/json' },
-			body: JSON.stringify({ day, key: s.key })
-		});
+		sync.resolve(s);
 	}
 
 	/** Lines copied from a spreadsheet become rows, starting at the one pasted into */
@@ -212,14 +189,20 @@
 			</button>
 		{/if}
 		{#if canSuggest}
-			<button type="button" class="secondary" disabled={suggesting} onclick={loadSuggestions}>
-				{suggesting ? 'GitLab wird abgefragt …' : 'GitLab abgleichen'}
+			<button
+				type="button"
+				class="secondary"
+				disabled={sync.loading}
+				title="Alle Tage ab dem letzten mit Einträgen bis heute"
+				onclick={() => sync.load()}
+			>
+				{sync.loading ? 'GitLab wird abgefragt …' : 'GitLab abgleichen'}
 			</button>
 		{/if}
 	</div>
 
-	{#if suggestProblem}<p class="error">{suggestProblem}</p>{/if}
-	{#if suggested}
+	{#if sync.problem}<p class="error">{sync.problem}</p>{/if}
+	{#if sync.suggestions}
 		<div class="suggestions">
 			{#each suggested as s (s.key)}
 				<div class="suggestion">
@@ -233,22 +216,40 @@
 					</details>
 					<span class="tools">
 						<button type="button" class="small" onclick={() => accept(s)}>Übernehmen</button>
-						<button type="button" class="secondary small" onclick={() => dismiss(s)}>
+						<button type="button" class="secondary small" onclick={() => sync.dismiss(s)}>
 							Verwerfen
 						</button>
 					</span>
 				</div>
 			{:else}
-				<p class="muted">Keine neuen Vorschläge aus {activities} GitLab-Aktivitäten.</p>
+				<p class="muted">
+					Keine neuen Vorschläge für diesen Tag
+					{#if !otherDays.length}
+						aus {sync.activities} GitLab-Aktivitäten vom {formatDay(sync.from)} bis {formatDay(
+							sync.to
+						)}{/if}.
+				</p>
 			{/each}
 			{#if suggested.length > 1}
-				<button type="button" class="secondary small" onclick={() => suggested?.forEach(accept)}>
+				<button type="button" class="secondary small" onclick={() => suggested.forEach(accept)}>
 					Alle übernehmen
 				</button>
 			{/if}
-			{#if unmatched.length}
+			{#if otherDays.length}
+				<p class="days">
+					Weitere Tage:
+					{#each otherDays as d (d.day)}
+						<a href="?day={d.day}"
+							>{formatWeekday(d.day)}
+							{formatDay(d.day)} · {d.count}
+							{d.count === 1 ? 'Vorschlag' : 'Vorschläge'} · {formatHours(d.hours)} h</a
+						>
+					{/each}
+				</p>
+			{/if}
+			{#if sync.unmatched.length}
 				<p class="muted hint">
-					Keinem Kunden zugeordnet: {unmatched.join(', ')}. Beim Kunden unter GitLab-Projekte
+					Keinem Kunden zugeordnet: {sync.unmatched.join(', ')}. Beim Kunden unter GitLab-Projekte
 					eintragen, um sie einzubeziehen.
 				</p>
 			{/if}
@@ -378,6 +379,12 @@
 		margin: 0.25rem 0 0;
 		padding-left: 1.1rem;
 		font-size: 0.8rem;
+	}
+	.days {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.9rem;
+		margin: 0.4rem 0 0;
 	}
 	.suggestions .hint {
 		margin: 0.4rem 0 0;

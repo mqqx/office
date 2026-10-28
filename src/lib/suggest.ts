@@ -33,6 +33,9 @@ export interface Suggestion {
 	sources: string[];
 }
 
+/** A suggestion for a given day, as a sync over several days returns them */
+export type DaySuggestion = Suggestion & { day: string };
+
 /** How far a block reaches around its activity, in minutes */
 export const TIMING = {
 	/** A push marks the end of a piece of work, not its start */

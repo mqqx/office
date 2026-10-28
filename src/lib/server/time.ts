@@ -189,10 +189,18 @@ export function trackedYears(db: Db): string[] {
 	).map((r) => r.year);
 }
 
-/** Suggestions turned down for a day, by their key */
-export function dismissedSuggestions(db: Db, day: string): Set<string> {
-	const rows = db.prepare('SELECT key FROM dismissed_suggestion WHERE day = ?').all(day);
-	return new Set(rows.map((r) => r.key as string));
+/** Suggestions turned down on the days from `from` to `to`, as day|key */
+export function dismissedSuggestions(db: Db, from: string, to: string): Set<string> {
+	const rows = db
+		.prepare('SELECT day, key FROM dismissed_suggestion WHERE day BETWEEN ? AND ?')
+		.all(from, to);
+	return new Set(rows.map((r) => `${r.day}|${r.key}`));
+}
+
+/** The newest day with an entry */
+export function latestDay(db: Db): string | null {
+	const row = db.prepare('SELECT max(day) AS day FROM time_entry').get() as { day: string | null };
+	return row.day;
 }
 
 export function dismissSuggestion(db: Db, day: string, key: string) {
