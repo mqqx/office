@@ -97,6 +97,22 @@ const MIGRATIONS = [
 		rate_before REAL NOT NULL,
 		PRIMARY KEY (client_id, changed_on)
 	);
+	`,
+	// Money in and out that the app's own invoices don't cover: invoices sent before the app and
+	// expenses. Amounts are signed, income positive; an invoice without booked_on is still open.
+	`
+	CREATE TABLE booking (
+		id INTEGER PRIMARY KEY,
+		client_id INTEGER REFERENCES client(id),
+		description TEXT NOT NULL,
+		amount REAL NOT NULL,
+		sent_on TEXT,
+		booked_on TEXT,
+		period TEXT,
+		hours REAL,
+		created_at TEXT NOT NULL DEFAULT (datetime('now')),
+		CHECK (sent_on IS NOT NULL OR booked_on IS NOT NULL)
+	);
 	`
 ];
 

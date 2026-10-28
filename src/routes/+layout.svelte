@@ -8,6 +8,7 @@
 		{ href: '/', label: 'Übersicht' },
 		{ href: '/time', label: 'Zeiten' },
 		{ href: '/invoices', label: 'Rechnungen' },
+		{ href: '/accounting', label: 'Buchhaltung' },
 		{ href: '/clients', label: 'Kunden' },
 		{ href: '/settings', label: 'Einstellungen' }
 	];

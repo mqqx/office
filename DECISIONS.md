@@ -3,6 +3,16 @@
 Was wir bewusst so entschieden haben, und warum. Neue Einträge oben, mit Datum. Ändert sich eine
 Entscheidung, bleibt der alte Eintrag stehen und bekommt einen Verweis auf den neuen.
 
+## 2026-10-28 · Buchhaltung aus Buchungen und App-Rechnungen
+
+Die Buchhaltung zeigt Einnahmen und Ausgaben aus zwei Quellen: Buchungen (Rechnungen, die vor der
+App per Tabelle gestellt wurden, und Ausgaben) und in der App ausgestellte Rechnungen. Eine Buchung
+hat ein Rechnungs- und ein Zahlungsdatum, einen Leistungsmonat und die abgerechneten Stunden.
+Daneben stehen die erfassten Stunden des Monats; liegen sie darüber, war die Abrechnung gekappt
+(etwa 80 h im Monat). Ein Jahr zählt Rechnungen nach Rechnungsdatum und Ausgaben nach
+Zahlungsdatum, wie die alte Tabelle. Altrechnungen bekommen keine Nummer und kein PDF, weil es
+dafür keine verlässliche Quelle gibt.
+
 ## 2026-10-28 · Überschneidende Zeiten desselben Kunden lassen sich nicht speichern
 
 Zwei Zeitspannen eines Kunden, die sich überschneiden, sind immer ein Tippfehler. Der Tageseditor
