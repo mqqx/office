@@ -19,19 +19,20 @@ The code is generic and so is this file: no client names, no real figures.
 
 ## Index
 
-|             | Decision                                                           | Superseded |
-| ----------- | ------------------------------------------------------------------ | ---------- |
-| [D1](#d1)   | Time is tracked in quarter hours                                   |            |
-| [D2](#d2)   | A row is a duration or a span; start and end are optional          |            |
-| [D3](#d3)   | No break field: a break is the gap between rows                    |            |
-| [D4](#d4)   | One free-text topic per row, printed as "topic: activity"          |            |
-| [D5](#d5)   | No AI or GitLab integration inside the app                         |            |
-| [D6](#d6)   | Imported sheets keep every row, including ones their sums missed   |            |
-| [D7](#d7)   | Hours billed before the app are flagged, not given invoices        |            |
-| [D8](#d8)   | A client's hourly rate changes from a date                         |            |
-| [D9](#d9)   | Working-time limits warn, they don't block                         |            |
-| [D10](#d10) | Overlapping times of one client can't be saved                     |            |
-| [D11](#d11) | The books combine bookings and app invoices, and show capped hours |            |
+|             | Decision                                                                     | Superseded |
+| ----------- | ---------------------------------------------------------------------------- | ---------- |
+| [D1](#d1)   | Time is tracked in quarter hours                                             |            |
+| [D2](#d2)   | A row is a duration or a span; start and end are optional                    |            |
+| [D3](#d3)   | No break field: a break is the gap between rows                              |            |
+| [D4](#d4)   | One free-text topic per row, printed as "topic: activity"                    |            |
+| [D5](#d5)   | No AI or GitLab integration inside the app                                   |            |
+| [D6](#d6)   | Imported sheets keep every row, including ones their sums missed             |            |
+| [D7](#d7)   | Hours billed before the app are flagged, not given invoices                  |            |
+| [D8](#d8)   | A client's hourly rate changes from a date                                   |            |
+| [D9](#d9)   | Working-time limits warn, they don't block                                   |            |
+| [D10](#d10) | Overlapping times of one client can't be saved                               |            |
+| [D11](#d11) | The books combine bookings and app invoices, and show capped hours           |            |
+| [D12](#d12) | The month list reads a day in order of time, with client headings and breaks |            |
 
 ---
 
@@ -110,3 +111,11 @@ signed amounts) and invoices issued in the app. An invoice row shows its billed 
 hours tracked for that client and month; more tracked than billed means a cap applied, such as a
 monthly maximum. A year counts invoices by the day they were sent and expenses by the day they were
 paid, as the old spreadsheet did.
+
+### <a id="d12"></a>D12 — The month list reads a day in order of time, with client headings and breaks
+
+Within a day, entries are sorted by start time (those without times last), and the client is a
+heading rather than a column: it repeats only when the client changes, so a day that switches
+between clients still reads top to bottom. Every gap of at least 15 minutes between spans shows as a
+break line, the same threshold the working-time warnings use ([D9](#d9)), so the breaks that
+[D3](#d3) leaves implicit become visible.
