@@ -83,6 +83,10 @@ const MIGRATIONS = [
 	ALTER TABLE time_entry ADD COLUMN start_time TEXT;
 	ALTER TABLE time_entry ADD COLUMN end_time TEXT;
 	CREATE INDEX time_entry_day ON time_entry(day);
+	`,
+	// Hours billed before the app kept invoices: they count as billed, but no invoice lists them
+	`
+	ALTER TABLE time_entry ADD COLUMN billed_outside INTEGER NOT NULL DEFAULT 0;
 	`
 ];
 

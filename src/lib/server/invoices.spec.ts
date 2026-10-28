@@ -13,7 +13,7 @@ import {
 	updateDraft
 } from './invoices.ts';
 import { getNextNumber, saveIssuer, setNextNumber } from './settings.ts';
-import { addTime, listTime, replaceDay } from './time.ts';
+import { addTime, listTime, markBilledOutside, replaceDay, unbilledHours } from './time.ts';
 
 let db: Db;
 let clientId: number;
@@ -206,6 +206,35 @@ describe('day editor', () => {
 
 		expect(data.invoice.timesheet).toEqual([
 			{ date: '2026-10-02', hours: 2, description: 'Intern: Review' }
+		]);
+	});
+});
+
+describe('billed outside the app', () => {
+	it('shouldNotBillHoursAgain_whenMarkedAsBilledOutside', () => {
+		addTime(db, { clientId, day: '2026-09-30', hours: 3, description: 'Sept' });
+		addTime(db, { clientId, day: '2026-10-01', hours: 2, description: 'Okt' });
+
+		expect(markBilledOutside(db, clientId, '2026-09-30')).toBe(1);
+
+		const id = createDraft(db, getClient(db, clientId)!);
+		updateDraft(db, id, {
+			...getInvoice(db, id)!,
+			periodFrom: '2026-09-01',
+			periodTo: '2026-10-31'
+		});
+		expect(getInvoice(db, id)!.net).toBe(120);
+		expect(unbilledHours(db)[0].hours).toBe(2);
+	});
+
+	it('shouldKeepMarkedEntries_whenDayIsSaved', () => {
+		addTime(db, { clientId, day: '2026-09-30', hours: 3, description: 'Sept' });
+		markBilledOutside(db, clientId, '2026-09-30');
+
+		replaceDay(db, '2026-09-30', []);
+
+		expect(listTime(db, '2026-09-30', '2026-09-30')).toMatchObject([
+			{ description: 'Sept', billedOutside: true, invoiceId: null }
 		]);
 	});
 });

@@ -8,8 +8,9 @@ import {
 	type ClientInput
 } from '#lib/server/clients.ts';
 import { selectionFromForm } from '#lib/banks.ts';
-import { amount, optionalText, text } from '#lib/server/forms.ts';
+import { amount, isDay, optionalText, text } from '#lib/server/forms.ts';
 import { getIssuer } from '#lib/server/settings.ts';
+import { markBilledOutside } from '#lib/server/time.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -23,7 +24,7 @@ export const load: PageServerLoad = ({ params }) => {
 };
 
 export const actions: Actions = {
-	default: async ({ params, request }) => {
+	save: async ({ params, request }) => {
 		const form = await request.formData();
 		const tax = text(form, 'tax');
 		const input: ClientInput = {
@@ -50,5 +51,11 @@ export const actions: Actions = {
 			throw e;
 		}
 		redirect(303, '/clients');
+	},
+	/** For hours billed before the app kept invoices, so no new invoice bills them again */
+	billedOutside: async ({ params, request }) => {
+		const through = text(await request.formData(), 'through');
+		if (!isDay(through)) return fail(400, { billedProblem: 'Bis wann?' });
+		return { marked: markBilledOutside(db(), Number(params.id), through), through };
 	}
 };

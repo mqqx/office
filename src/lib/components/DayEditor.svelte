@@ -63,11 +63,12 @@
 			description: ''
 		});
 
-	const billed = $derived(entries.filter((e) => e.invoiceId));
+	const locked = (e: TimeEntry) => !!e.invoiceId || e.billedOutside;
+	const billed = $derived(entries.filter(locked));
 	// The editor is keyed on the day's entries, so these props are its starting point only
 	// svelte-ignore state_referenced_locally
 	let rows = $state<Row[]>(
-		withBlank((submitted ?? entries.filter((e) => !e.invoiceId).map(fromEntry)).map(row))
+		withBlank((submitted ?? entries.filter((e) => !locked(e)).map(fromEntry)).map(row))
 	);
 
 	function withBlank(list: Row[]): Row[] {
@@ -156,7 +157,11 @@
 			<span>{entry.clientName}{entry.topic ? ` · ${entry.topic}` : ''}</span>
 			<span class="num">{formatHours(entry.hours)} h</span>
 			<span>{entry.description}</span>
-			<a class="badge paid" href="/invoices/{entry.invoiceId}">{entry.invoiceNumber}</a>
+			{#if entry.invoiceId}
+				<a class="badge paid" href="/invoices/{entry.invoiceId}">{entry.invoiceNumber}</a>
+			{:else}
+				<span class="badge paid" title="Außerhalb der App abgerechnet">extern</span>
+			{/if}
 		</div>
 	{/each}
 

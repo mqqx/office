@@ -16,6 +16,8 @@ export interface TimeEntry {
 	/** Set once an issued invoice bills the entry; it can no longer change then */
 	invoiceId: number | null;
 	invoiceNumber: string | null;
+	/** Billed outside the app, e.g. before it existed; locked like a billed entry */
+	billedOutside: boolean;
 }
 
 export interface TimeInput {
@@ -30,13 +32,17 @@ export interface TimeInput {
 
 const SELECT = `SELECT t.id, t.client_id AS clientId, c.name AS clientName, t.day, t.hours, t.topic,
 	t.start_time AS start, t.end_time AS end, t.description, t.invoice_id AS invoiceId,
-	i.number AS invoiceNumber
+	i.number AS invoiceNumber, t.billed_outside AS billedOutside
 	FROM time_entry t JOIN client c ON c.id = t.client_id LEFT JOIN invoice i ON i.id = t.invoice_id`;
+
+const entry = (row: Record<string, unknown>) =>
+	({ ...row, billedOutside: row.billedOutside === 1 }) as unknown as TimeEntry;
 
 export function listTime(db: Db, from: string, to: string): TimeEntry[] {
 	return db
 		.prepare(`${SELECT} WHERE t.day BETWEEN ? AND ? ORDER BY t.day, t.id`)
-		.all(from, to) as unknown as TimeEntry[];
+		.all(from, to)
+		.map(entry);
 }
 
 /** What an invoice of this client and period bills: unbilled hours, or those it already billed */
@@ -50,9 +56,11 @@ export function timeForInvoice(
 	return db
 		.prepare(
 			`${SELECT} WHERE t.client_id = ? AND t.day BETWEEN ? AND ?
-			 AND (t.invoice_id IS NULL OR t.invoice_id = ?) ORDER BY t.day, t.id`
+			 AND ((t.invoice_id IS NULL AND t.billed_outside = 0) OR t.invoice_id = ?)
+			 ORDER BY t.day, t.id`
 		)
-		.all(clientId, from, to, invoiceId) as unknown as TimeEntry[];
+		.all(clientId, from, to, invoiceId)
+		.map(entry);
 }
 
 export function unbilledHours(db: Db): { clientId: number; clientName: string; hours: number }[] {
@@ -60,7 +68,7 @@ export function unbilledHours(db: Db): { clientId: number; clientName: string; h
 		.prepare(
 			`SELECT t.client_id AS clientId, c.name AS clientName, sum(t.hours) AS hours
 			 FROM time_entry t JOIN client c ON c.id = t.client_id
-			 WHERE t.invoice_id IS NULL GROUP BY t.client_id ORDER BY c.name`
+			 WHERE t.invoice_id IS NULL AND t.billed_outside = 0 GROUP BY t.client_id ORDER BY c.name`
 		)
 		.all() as { clientId: number; clientName: string; hours: number }[];
 }
@@ -82,18 +90,32 @@ export function addTime(db: Db, entry: TimeInput) {
 
 /**
  * Makes a day's unbilled entries exactly these, in this order. Billed entries stay as they
- * are: the issued invoice's attachment lists them.
+ * are: the issued invoice's attachment lists them, or they were billed outside the app.
  */
 export function replaceDay(db: Db, day: string, entries: Omit<TimeInput, 'day'>[]) {
 	db.exec('BEGIN');
 	try {
-		db.prepare('DELETE FROM time_entry WHERE day = ? AND invoice_id IS NULL').run(day);
+		db.prepare(
+			'DELETE FROM time_entry WHERE day = ? AND invoice_id IS NULL AND billed_outside = 0'
+		).run(day);
 		for (const entry of entries) addTime(db, { ...entry, day });
 		db.exec('COMMIT');
 	} catch (e) {
 		db.exec('ROLLBACK');
 		throw e;
 	}
+}
+
+/** Marks a client's unbilled hours up to and including this day as billed outside the app */
+export function markBilledOutside(db: Db, clientId: number, through: string): number {
+	return Number(
+		db
+			.prepare(
+				`UPDATE time_entry SET billed_outside = 1
+				 WHERE client_id = ? AND day <= ? AND invoice_id IS NULL AND billed_outside = 0`
+			)
+			.run(clientId, through).changes
+	);
 }
 
 /** The latest day with entries before this one, to copy from */

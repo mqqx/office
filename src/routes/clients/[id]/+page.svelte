@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import BankChoice from '#lib/components/BankChoice.svelte';
+	import { formatDay } from '#lib/days.ts';
 	import { TAX_LABELS, TAXES } from '#lib/invoice.ts';
 	import type { PageProps } from './$types';
 
@@ -12,7 +13,7 @@
 
 <h1>{client ? client.name : 'Neuer Kunde'}</h1>
 
-<form class="card" method="POST" use:enhance>
+<form class="card" method="POST" action="?/save" use:enhance>
 	<div class="fields">
 		<label>Kundennummer <input name="number" value={data.suggestedNumber} required /></label>
 		<label>Name <input name="name" value={client?.name ?? ''} required /></label>
@@ -64,7 +65,35 @@
 	</div>
 </form>
 
+{#if client}
+	<h2>Schon abgerechnet</h2>
+	<form class="card billed" method="POST" action="?/billedOutside" use:enhance>
+		<p class="muted">
+			Stunden, die außerhalb der App abgerechnet wurden, etwa vor ihrer Einführung: Sie zählen dann
+			als abgerechnet und landen auf keiner neuen Rechnung.
+		</p>
+		<div class="row">
+			<label>Bis einschließlich <input name="through" type="date" required /></label>
+			<button class="secondary">Als abgerechnet markieren</button>
+		</div>
+		{#if form?.through}
+			<p class="muted">{form.marked} Einträge bis {formatDay(form.through)} markiert.</p>
+		{:else if form && 'billedProblem' in form}
+			<p class="error">{form.billedProblem}</p>
+		{/if}
+	</form>
+{/if}
+
 <style>
+	.billed p {
+		margin: 0 0 0.75rem;
+	}
+	.billed .row {
+		display: flex;
+		align-items: end;
+		gap: 0.75rem;
+		flex-wrap: wrap;
+	}
 	form {
 		max-width: 52rem;
 	}

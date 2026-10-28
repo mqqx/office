@@ -85,6 +85,8 @@
 							<td class="num">
 								{#if entry.invoiceId}
 									<a class="badge paid" href="/invoices/{entry.invoiceId}">{entry.invoiceNumber}</a>
+								{:else if entry.billedOutside}
+									<span class="badge paid" title="Außerhalb der App abgerechnet">extern</span>
 								{/if}
 							</td>
 						</tr>
