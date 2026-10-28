@@ -15,11 +15,14 @@ class GitLabSync {
 	/** Something that worked only partly, such as texts left as commit titles */
 	notice = $state<string | null>(null);
 
-	async load() {
+	/** Syncs from the open day on, if it lies before the newest day with entries */
+	async load(day: string) {
 		this.loading = true;
 		this.problem = null;
 		try {
-			const res = await fetch('/time/suggestions', { headers: { accept: 'application/json' } });
+			const res = await fetch(`/time/suggestions?from=${day}`, {
+				headers: { accept: 'application/json' }
+			});
 			const body = await res.json().catch(() => null);
 			if (!res.ok)
 				throw new Error(body?.message ?? `GitLab-Abgleich fehlgeschlagen (${res.status})`);

@@ -192,8 +192,8 @@
 				type="button"
 				class="secondary"
 				disabled={sync.loading}
-				title="Alle Tage ab dem letzten mit Einträgen bis heute"
-				onclick={() => sync.load()}
+				title="Alle Tage ab dem letzten mit Einträgen bis heute, früher ab diesem Tag"
+				onclick={() => sync.load(day)}
 			>
 				{sync.loading ? 'GitLab wird abgefragt …' : 'GitLab abgleichen'}
 			</button>

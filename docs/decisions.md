@@ -35,9 +35,10 @@ The code is generic and so is this file: no client names, no real figures.
 | [D12](#d12) | The month list reads a day in order of time, with client headings and breaks |                                                                |
 | [D13](#d13) | Entries are suggested from GitLab activity by fixed rules, without AI        | [D14](#d14) (topic), [D15](#d15) (days), [D16](#d16) (wording) |
 | [D14](#d14) | A suggestion's topic comes from its titles, not from the project             |                                                                |
-| [D15](#d15) | A sync covers every day from the newest entry up to today                    |                                                                |
+| [D15](#d15) | A sync covers every day from the newest entry up to today                    | [D18](#d18) (start)                                            |
 | [D16](#d16) | Haiku words suggestions in German and picks their topic                      |                                                                |
 | [D17](#d17) | Tracked time reads as hours and minutes, invoices stay decimal               |                                                                |
+| [D18](#d18) | A sync starts at the open day when that lies before the newest entry         |                                                                |
 
 ---
 
@@ -164,6 +165,8 @@ logged; what overlaps is hidden anyway) up to today, at most 31 days back, from 
 over the whole range. The result stays in the browser while moving between days: the open day's
 suggestions show in the editor, other days are listed as links.
 
+_Where the range starts is superseded by [D18](#d18)._
+
 ### <a id="d16"></a>D16 — Haiku words suggestions in German and picks their topic
 
 Shortened commit titles stayed English, technical and long, while entries are short German lines;
@@ -182,3 +185,10 @@ Decimal hours like 2,25 have to be converted in one's head; "2h 15m" doesn't. Du
 views, stats, warnings and the open hours on the start page show as hours and minutes, and the time
 field reads them back. Invoices and accounting keep decimal hours, because the invoice quantity is
 multiplied by the hourly rate and that's how the customer's documents show it.
+
+### <a id="d18"></a>D18 — A sync starts at the open day when that lies before the newest entry
+
+Starting at the newest day with entries left a gap for good once a later day was logged first: an
+empty day before it could never be synced again. When the day open in the editor lies before the
+newest entry, the sync starts there instead, still at most 31 days back. Days in between that are
+already logged show nothing new, since what overlaps logged entries is hidden.

@@ -27,12 +27,15 @@ const ACTIVITY_LINES = 40;
 
 /**
  * Entries drafted from GitLab activity on every day from the newest one with entries up to
- * today, without those dismissed or already logged
+ * today, without those dismissed or already logged. An earlier open day (?from=) starts the
+ * range there instead, so a gap before the newest entries can still be filled.
  */
-export const GET: RequestHandler = async () => {
+export const GET: RequestHandler = async ({ url }) => {
 	if (!GITLAB_TOKEN) error(404, 'Kein GitLab-Token eingerichtet.');
 	const to = today();
-	const latest = latestDay(db()) ?? to;
+	const open = url.searchParams.get('from') ?? '';
+	const newest = latestDay(db()) ?? to;
+	const latest = isDay(open) && open < newest ? open : newest;
 	const earliest = addDays(to, 1 - MAX_DAYS);
 	const from = latest > to ? to : latest < earliest ? earliest : latest;
 
