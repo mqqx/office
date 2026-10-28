@@ -10,7 +10,32 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter()
+			adapter: adapter(),
+			// Everything from the app itself, SvelteKit's own inline start-up script by nonce
+			// (docs/decisions.md D19). Styles allow inline: Svelte sets style attributes
+			csp: {
+				mode: 'auto',
+				directives: {
+					'default-src': ['self'],
+					// The one inline handler: Svelte renders onload="this.__e=event" on the PDF
+					// preview's frame, so a load before hydration isn't lost
+					'script-src': [
+						'self',
+						'unsafe-hashes',
+						'sha256-7dQwUgLau1NFCCGjfn9FsYptB6ZtWxJin6VohGIu20I='
+					],
+					'style-src': ['self', 'unsafe-inline'],
+					'img-src': ['self', 'data:'],
+					'font-src': ['self'],
+					'connect-src': ['self'],
+					// The invoice page previews its own PDF in a frame
+					'frame-src': ['self'],
+					'object-src': ['none'],
+					'base-uri': ['self'],
+					'form-action': ['self'],
+					'frame-ancestors': ['self']
+				}
+			}
 		})
 	],
 	test: {

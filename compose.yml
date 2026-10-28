@@ -15,6 +15,11 @@ services:
       HOST_HEADER: x-forwarded-host
     # Node idles around 60–90 MB; typst takes another ~50 MB for the moment it sets a PDF
     mem_limit: 256m
+    # Nothing to write but /data and nothing the app needs root's rights for, so a break-in
+    # can't change the app's files or raise its rights (docs/decisions.md D19)
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     volumes:
       # SQLite lives on the host — single instance only, the app is the sole writer.
       # It holds every issued PDF too, so backing up this one file backs up all invoices

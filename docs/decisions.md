@@ -39,6 +39,7 @@ The code is generic and so is this file: no client names, no real figures.
 | [D16](#d16) | Haiku words suggestions in German and picks their topic                      |                                                                |
 | [D17](#d17) | Tracked time reads as hours and minutes, invoices stay decimal               |                                                                |
 | [D18](#d18) | A sync starts at the open day when that lies before the newest entry         |                                                                |
+| [D19](#d19) | A strict CSP and a locked-down container on top of Cloudflare Access         |                                                                |
 
 ---
 
@@ -192,3 +193,26 @@ Starting at the newest day with entries left a gap for good once a later day was
 empty day before it could never be synced again. When the day open in the editor lies before the
 newest entry, the sync starts there instead, still at most 31 days back. Days in between that are
 already logged show nothing new, since what overlaps logged entries is hidden.
+
+---
+
+## 2026-10-28 · Hardening
+
+### <a id="d19"></a>D19 — A strict CSP and a locked-down container on top of Cloudflare Access
+
+Cloudflare Access does the sign-in, and the app checks its token on every request, so login,
+throttling and sessions are not the app's to build. What Access can't stop is markup or a
+dependency running script in the page, or code that gets into the container. So:
+
+- **Content-Security-Policy** (`vite.config.ts`): everything from the app's own origin, scripts
+  only from there plus SvelteKit's start-up script by nonce; no plugins, no foreign frames
+  (`frame-ancestors 'self'`, since the invoice page frames its own PDF), `base-uri` and forms to
+  the origin. Styles keep `'unsafe-inline'` for Svelte's style attributes. The one inline script
+  is the `onload="this.__e=event"` Svelte renders on the PDF frame, allowed by its hash alone.
+- **`nosniff` and `Referrer-Policy: same-origin`** from the hook, on every response.
+- **The container** runs `read_only`, with every capability dropped and `no-new-privileges`: it
+  writes only `/data`, and Typst sets PDFs to stdout without a temporary file.
+
+Checked by driving the production build in Chromium through every page, a draft invoice with its
+preview included, with no violation logged. Rejected: checking the owner's email in the app as
+well. It would only catch a wrong Access policy, and the policy is one person's to keep.
