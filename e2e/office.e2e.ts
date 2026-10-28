@@ -38,13 +38,12 @@ test('orders the day by time and marks overlaps', async ({ page }) => {
 
 	await time(0).fill('8:15-10:15');
 	await activity(0).fill('Später');
+	// Leaving a time field puts its row in place, and focus follows the row
 	await time(1).fill('7:45-8:15');
-	await activity(1).fill('Früher');
-	// Leaving the row puts it in its place; focus stays where it went
-	await time(2).click();
-	await expect(activity(0)).toHaveValue('Früher');
+	await page.keyboard.press('Tab');
+	await expect(activity(0)).toBeFocused();
+	await page.keyboard.type('Früher');
 	await expect(activity(1)).toHaveValue('Später');
-	await expect(time(2)).toBeFocused();
 
 	// Same client: marked, as the save refuses it (D10)
 	await time(2).fill('9-9:30');
@@ -66,6 +65,36 @@ test('orders the day by time and marks overlaps', async ({ page }) => {
 	await page.reload();
 	await expect(activity(0)).toHaveValue('Früher');
 	await expect(activity(2)).toHaveValue('Dazwischen');
+});
+
+test('orders pasted rows by time right away', async ({ page }) => {
+	await page.goto('/time?day=2026-01-07');
+	const rows = page.locator('form.editor .row:not(.labels):not(.billed)');
+	const times = () =>
+		rows.getByLabel('Zeit').evaluateAll((all) => all.map((e) => (e as HTMLInputElement).value));
+
+	await rows.nth(0).getByLabel('Zeit').fill('13:00-14:00');
+	await rows.nth(0).getByLabel('Tätigkeit').fill('Mittag');
+	// Rows copied from a spreadsheet, out of order: von, bis, Tätigkeit
+	await rows
+		.nth(1)
+		.getByLabel('Tätigkeit')
+		.evaluate((input) => {
+			const data = new DataTransfer();
+			data.setData('text/plain', '15:00\t16:00\tNachmittag\n09:00\t11:00\tMorgen');
+			input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }));
+		});
+	await expect.poll(times).toEqual(['09:00–11:00', '13:00-14:00', '15:00–16:00', '']);
+
+	// The pasted rows stand out until edited
+	const pasted = /(^|\s)pasted(\s|$)/;
+	await expect(rows.nth(0)).toHaveClass(pasted);
+	await expect(rows.nth(1)).not.toHaveClass(pasted);
+	await expect(rows.nth(2)).toHaveClass(pasted);
+	await expect(page.getByText('2 Zeilen eingefügt')).toBeVisible();
+	await rows.nth(2).getByLabel('Tätigkeit').fill('Später Nachmittag');
+	await expect(rows.nth(2)).not.toHaveClass(pasted);
+	await expect(rows.nth(0)).toHaveClass(pasted);
 });
 
 test('lets a time take priority, splitting what it overlaps', async ({ page }) => {

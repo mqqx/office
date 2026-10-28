@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
 	import { tick } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { addDays, formatDay, formatWeekday } from '#lib/days.ts';
 	import { formatDuration, formatTime, parseDuration, parsePastedRows } from '#lib/duration.ts';
 	import { dayWarnings, giveWay, inOrder, overlaps, type Span } from '#lib/worktime.ts';
@@ -83,17 +84,21 @@
 	}
 
 	/**
-	 * Once focus leaves a row, the rows fall into order of time: not while typing, so nothing
-	 * moves under the cursor. Focus goes on where it was headed, wherever that row ends up.
+	 * Puts the rows in order of time, as soon as rows come in (pasted, accepted, copied) and when
+	 * a time field is left; not while typing, so nothing moves under the cursor. Focus stays on,
+	 * or goes on to, `focus`, wherever its row ends up.
 	 */
-	async function settle(event: FocusEvent) {
-		const next = event.relatedTarget instanceof HTMLElement ? event.relatedTarget : null;
-		if (next && (event.currentTarget as HTMLElement).contains(next)) return;
-		const order = sorted(rows);
-		if (order.every((r, i) => r.id === rows[i].id)) return;
+	async function reorder(list: Row[], focus: EventTarget | null = document.activeElement) {
+		const order = withBlank(sorted(list));
+		if (order.length === rows.length && order.every((r, i) => r === rows[i])) return;
 		rows = order;
 		await tick();
-		if (next && document.activeElement !== next) next.focus();
+		if (focus instanceof HTMLElement && focus.isConnected && document.activeElement !== focus)
+			focus.focus();
+	}
+
+	function settle(event: FocusEvent) {
+		void reorder(rows, event.relatedTarget);
 	}
 
 	function withBlank(list: Row[]): Row[] {
@@ -209,29 +214,27 @@
 
 	/** A suggestion becomes an ordinary row, placed by its start among the rows with times */
 	function accept(s: DaySuggestion) {
-		const at = rows.findIndex((r) => {
-			const start = parseDuration(r.time)?.start;
-			return isBlank(r) || (!!start && start > s.start);
-		});
-		rows.splice(
-			at === -1 ? rows.length : at,
-			0,
+		void reorder([
+			...rows,
 			row({
 				clientId: String(s.clientId),
 				topic: s.topic ?? '',
 				time: `${s.start}–${s.end}`,
 				description: s.description
 			})
-		);
+		]);
 		sync.resolve(s);
 	}
 
-	/** Lines copied from a spreadsheet become rows, starting at the one pasted into */
+	/** Rows that came from a paste, highlighted until edited or the day is saved */
+	const pasted = new SvelteSet<number>();
+
+	/** Lines copied from a spreadsheet become rows, put in order of time at once */
 	function paste(event: ClipboardEvent, i: number) {
 		const text = event.clipboardData?.getData('text/plain') ?? '';
 		if (!/[\t\n]/.test(text.trim())) return;
 		event.preventDefault();
-		const pasted = parsePastedRows(text).map((p) =>
+		const lines = parsePastedRows(text).map((p) =>
 			row({
 				clientId: rows[i].clientId,
 				topic: p.topic || rows[i].topic,
@@ -239,8 +242,9 @@
 				description: p.description
 			})
 		);
-		rows.splice(i, isBlank(rows[i]) ? 1 : 0, ...pasted);
-		rows = withBlank(rows);
+		rows.splice(i, isBlank(rows[i]) ? 1 : 0, ...lines);
+		for (const r of lines) pasted.add(r.id);
+		void reorder(rows);
 	}
 </script>
 
@@ -360,7 +364,15 @@
 	{#each rows as r, i (r.id)}
 		{@const duration = parseDuration(r.time)}
 		{@const clash = clashes.get(r.id)}
-		<div class="row" oninput={() => typed(i)} onpaste={(e) => paste(e, i)} onfocusout={settle}>
+		<div
+			class="row"
+			class:pasted={pasted.has(r.id)}
+			oninput={() => {
+				pasted.delete(r.id);
+				typed(i);
+			}}
+			onpaste={(e) => paste(e, i)}
+		>
 			<select name="clientId" bind:value={r.clientId} aria-label="Kunde">
 				{#each clients as client (client.id)}
 					<option value={String(client.id)}>{client.name}</option>
@@ -376,6 +388,7 @@
 			<input
 				name="time"
 				bind:value={r.time}
+				onfocusout={settle}
 				placeholder="1,5 · 9–10:30"
 				aria-label="Zeit"
 				aria-invalid={r.time.trim() !== '' && !duration}
@@ -443,6 +456,11 @@
 			<span class="error">{problem}</span>
 		{:else if saved}
 			<span class="muted">Gespeichert.</span>
+		{:else if pasted.size}
+			<span class="muted hint" aria-live="polite">
+				{pasted.size === 1 ? '1 Zeile eingefügt' : `${pasted.size} Zeilen eingefügt`} und nach Zeit einsortiert,
+				hervorgehoben bis zur Änderung.
+			</span>
 		{:else}
 			<span class="muted hint">
 				Zeit als 1,5 · 1:30 · 90m · 9–10:30, auf Viertelstunden gerundet. Zeilen aus der Tabelle
@@ -513,6 +531,12 @@
 		gap: 0.5rem;
 		align-items: center;
 		padding: 0.2rem 0;
+	}
+	/* Background reaching past the row without moving it */
+	.pasted {
+		background: var(--accent-soft);
+		box-shadow: 0 0 0 0.3rem var(--accent-soft);
+		border-radius: 4px;
 	}
 	.labels {
 		font-size: 0.75rem;

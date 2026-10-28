@@ -40,8 +40,9 @@ The code is generic and so is this file: no client names, no real figures.
 | [D17](#d17) | Tracked time reads as hours and minutes, invoices stay decimal               |                                                                |
 | [D18](#d18) | A sync starts at the open day when that lies before the newest entry         |                                                                |
 | [D19](#d19) | A strict CSP and a locked-down container on top of Cloudflare Access         |                                                                |
-| [D20](#d20) | The day editor falls into order of time and marks overlapping times          |                                                                |
+| [D20](#d20) | The day editor falls into order of time and marks overlapping times          | [D22](#d22) (when)                                             |
 | [D21](#d21) | A time can take priority, and what it overlaps gives way                     |                                                                |
+| [D22](#d22) | A paste is sorted in at once and its rows stand out                          |                                                                |
 
 ---
 
@@ -237,6 +238,9 @@ names what it overlaps, since the save refuses it ([D10](#d10)). Across clients 
 without a mark or a warning, also in the month list; two clients can share an hour, a call for
 one while a build runs for the other.
 
+_The timing is superseded by [D22](#d22): rows sort as soon as they come in, and when a time
+field is left._
+
 ### <a id="d21"></a>D21 — A time can take priority, and what it overlaps gives way
 
 A long block often has a short one inside it that counts on its own, a meeting in an afternoon of
@@ -245,3 +249,12 @@ that time up: split in two when the row lies inside it, trimmed when it covers a
 It is an edit in the editor, not a stored flag: once split, nothing overlaps, and nothing is saved
 until the day is. A row it covers completely would go, so that is asked first, naming the rows.
 Billed entries never give way, so a row overlapping one has no _Vorrang_.
+
+### <a id="d22"></a>D22 — A paste is sorted in at once and its rows stand out
+
+Sorting only once focus left a row ([D20](#d20)) left pasted rows out of order, since a paste
+doesn't move focus, and a row typed into stayed in the wrong place until the whole row was done.
+Rows now sort as soon as they come in (pasted, accepted from GitLab, copied from an earlier day)
+and when a time field is left, still never while typing. Pasted rows land anywhere in the day, so
+they keep a soft highlight, and the foot says how many came in, until the row is edited or the day
+saved.
