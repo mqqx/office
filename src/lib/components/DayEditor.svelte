@@ -525,9 +525,10 @@
 	}
 	.row {
 		display: grid;
+		/* The tools column keeps one width, with or without Vorrang, so every row lines up */
 		grid-template-columns:
 			minmax(8rem, 1.2fr) minmax(7rem, 1fr) 7.5rem 3.5rem minmax(12rem, 4fr)
-			auto;
+			8.5rem;
 		gap: 0.5rem;
 		align-items: center;
 		padding: 0.2rem 0;
@@ -567,6 +568,7 @@
 	}
 	.tools {
 		display: flex;
+		justify-content: flex-end;
 		gap: 0.25rem;
 	}
 	.small {
@@ -598,6 +600,9 @@
 		}
 		.row > input[name='description'] {
 			grid-column: 1 / -1;
+		}
+		.row > .tools {
+			grid-column: 2;
 		}
 		.hours {
 			text-align: left;

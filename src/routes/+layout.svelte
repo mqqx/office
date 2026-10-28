@@ -45,7 +45,8 @@
 	</button>
 </header>
 
-<main>
+<!-- The time page's editor and month list use the whole width: activities are long -->
+<main class:wide={page.url.pathname === '/time'}>
 	{#if !data.hasIssuer && page.url.pathname !== '/settings'}
 		<p class="notice">
 			Noch keine Absenderdaten: <a href="/settings">in den Einstellungen eintragen</a>, bevor du
@@ -292,6 +293,9 @@
 		max-width: 68rem;
 		margin: 0 auto;
 		padding: 1.5rem var(--gutter) 3rem;
+	}
+	main.wide {
+		max-width: none;
 	}
 	.notice {
 		background: var(--warn-soft);
