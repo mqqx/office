@@ -32,6 +32,23 @@ export function inOrder<T>(items: T[], spanOf: (item: T) => Span | null): T[] {
 		.map(({ item }) => item);
 }
 
+/**
+ * The break before each span, in minutes, when at least 15 have passed since every block that
+ * started earlier had ended (as the month list counts them, D12); 0 otherwise, also for the
+ * day's first span and for blocks without times. `others` count as blocks without getting a
+ * break of their own: billed entries, shown apart in the day editor.
+ */
+export function breaksBefore(spans: (Span | null)[], others: Span[] = []): number[] {
+	const all = [...spans, ...others].map((s) => s && interval(s));
+	return spans.map((_, i) => {
+		const at = all[i];
+		if (!at) return 0;
+		const ends = all.filter((b, k) => b && k !== i && b[0] < at[0]).map((b) => b![1]);
+		const gap = ends.length ? at[0] - Math.max(...ends) : 0;
+		return gap >= 15 ? gap : 0;
+	});
+}
+
 /** Every pair of spans whose times overlap, as indexes into the list */
 export function overlaps(spans: Span[]): [number, number][] {
 	const pairs: [number, number][] = [];

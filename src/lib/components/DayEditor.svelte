@@ -4,8 +4,21 @@
 	import { tick } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { addDays, formatDay, formatWeekday } from '#lib/days.ts';
-	import { formatDuration, formatTime, parseDuration, parsePastedRows } from '#lib/duration.ts';
-	import { dayWarnings, giveWay, inOrder, overlaps, type Span } from '#lib/worktime.ts';
+	import {
+		formatBreak,
+		formatDuration,
+		formatTime,
+		parseDuration,
+		parsePastedRows
+	} from '#lib/duration.ts';
+	import {
+		breaksBefore,
+		dayWarnings,
+		giveWay,
+		inOrder,
+		overlaps,
+		type Span
+	} from '#lib/worktime.ts';
 	import type { Client } from '#lib/server/clients.ts';
 	import type { TimeEntry } from '#lib/server/time.ts';
 	import type { DaySuggestion } from '#lib/suggest.ts';
@@ -143,6 +156,13 @@
 		return found;
 	});
 	const warnings = $derived(dayWarnings(spans));
+	/** The break before each row, as the month list shows it (D23); billed entries fill gaps too */
+	const breaks = $derived(
+		breaksBefore(
+			rows.map((r) => parseDuration(r.time)),
+			billed
+		)
+	);
 	const clientTopics = $derived(
 		Map.groupBy(topics, (t) => String(t.clientId)) as Map<string, typeof topics>
 	);
@@ -364,6 +384,7 @@
 	{#each rows as r, i (r.id)}
 		{@const duration = parseDuration(r.time)}
 		{@const clash = clashes.get(r.id)}
+		{#if breaks[i]}<div class="break">{formatBreak(breaks[i])}</div>{/if}
 		<div
 			class="row"
 			class:pasted={pasted.has(r.id)}
@@ -538,6 +559,14 @@
 		background: var(--accent-soft);
 		box-shadow: 0 0 0 0.3rem var(--accent-soft);
 		border-radius: 4px;
+	}
+	.break {
+		margin: 0.15rem 0;
+		padding: 0.1rem 0.5rem;
+		font-size: 0.8rem;
+		color: var(--muted);
+		border-radius: 4px;
+		background: repeating-linear-gradient(-45deg, transparent 0 6px, var(--line) 6px 7px);
 	}
 	.labels {
 		font-size: 0.75rem;

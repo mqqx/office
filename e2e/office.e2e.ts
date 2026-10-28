@@ -86,6 +86,9 @@ test('orders pasted rows by time right away', async ({ page }) => {
 		});
 	await expect.poll(times).toEqual(['09:00–11:00', '13:00-14:00', '15:00–16:00', '']);
 
+	// Gaps between the times show as breaks, as in the month list
+	await expect(page.locator('form.editor .break')).toHaveText(['Pause · 2h', 'Pause · 1h']);
+
 	// The pasted rows stand out until edited
 	const pasted = /(^|\s)pasted(\s|$)/;
 	await expect(rows.nth(0)).toHaveClass(pasted);

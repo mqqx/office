@@ -43,6 +43,7 @@ The code is generic and so is this file: no client names, no real figures.
 | [D20](#d20) | The day editor falls into order of time and marks overlapping times          | [D22](#d22) (when)                                             |
 | [D21](#d21) | A time can take priority, and what it overlaps gives way                     |                                                                |
 | [D22](#d22) | A paste is sorted in at once and its rows stand out                          |                                                                |
+| [D23](#d23) | The day editor shows breaks between its times                                |                                                                |
 
 ---
 
@@ -258,3 +259,10 @@ Rows now sort as soon as they come in (pasted, accepted from GitLab, copied from
 and when a time field is left, still never while typing. Pasted rows land anywhere in the day, so
 they keep a soft highlight, and the foot says how many came in, until the row is edited or the day
 saved.
+
+### <a id="d23"></a>D23 — The day editor shows breaks between its times
+
+The month list shows a break line for every gap of at least 15 minutes ([D12](#d12)), the editor
+didn't, so a gap was only visible by reading the times. The editor now shows the same line before
+a row whose start lies at least 15 minutes after every earlier block has ended, billed entries
+included, so a gap they fill shows no break. Both use one `formatBreak`.

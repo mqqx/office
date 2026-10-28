@@ -2,7 +2,7 @@
 	import DayEditor from '#lib/components/DayEditor.svelte';
 	import TimeTabs from '#lib/components/TimeTabs.svelte';
 	import { formatDay, formatMonth, formatWeekday } from '#lib/days.ts';
-	import { formatTime } from '#lib/duration.ts';
+	import { formatBreak, formatTime } from '#lib/duration.ts';
 	import { dayLines, dayWarnings } from '#lib/worktime.ts';
 	import type { TimeEntry } from '#lib/server/time.ts';
 	import type { PageProps } from './$types';
@@ -89,9 +89,7 @@
 						{:else if line.kind === 'break'}
 							<tr class="break">
 								<td colspan="5">
-									Pause · {line.minutes < 60
-										? `${line.minutes} min`
-										: formatTime(line.minutes / 60)}
+									{formatBreak(line.minutes)}
 								</td>
 							</tr>
 						{:else}

@@ -61,6 +61,11 @@ export function formatTime(hours: number): string {
 	return h && m ? `${h}h ${m}m` : h ? `${h}h` : `${m}m`;
 }
 
+/** A break as the month list and the day editor show it: "Pause · 30 min", "Pause · 1h 15m" */
+export function formatBreak(minutes: number): string {
+	return `Pause · ${minutes < 60 ? `${minutes} min` : formatTime(minutes / 60)}`;
+}
+
 /** How a stored entry reads back in the time field: its span if it has one, else its hours */
 export function formatDuration(entry: { hours: number; start: string | null; end: string | null }) {
 	return entry.start && entry.end ? `${entry.start}–${entry.end}` : formatTime(entry.hours);

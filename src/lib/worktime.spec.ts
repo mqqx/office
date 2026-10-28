@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayLines, dayWarnings, giveWay, inOrder, overlaps } from './worktime.ts';
+import { breaksBefore, dayLines, dayWarnings, giveWay, inOrder, overlaps } from './worktime.ts';
 
 const span = (start: string, end: string, hours: number) => ({ start, end, hours });
 
@@ -83,6 +83,54 @@ describe('overlaps', () => {
 			[0, 2],
 			[1, 2]
 		]);
+	});
+});
+
+describe('breaksBefore', () => {
+	it('shouldCountTheGap_whenTimesDontFollowEachOther', () => {
+		expect(breaksBefore([span('05:00', '07:15', 2.25), span('07:45', '08:00', 0.25)])).toEqual([
+			0, 30
+		]);
+	});
+
+	it('shouldShowNoBreak_whenGapIsUnderFifteenMinutesOrBlocksOverlap', () => {
+		expect(
+			breaksBefore([
+				span('08:00', '10:00', 2),
+				span('10:10', '11:00', 0.75),
+				span('10:30', '12:00', 1.5)
+			])
+		).toEqual([0, 0, 0]);
+	});
+
+	it('shouldMeasureFromTheLatestEnd_whenAnEarlierBlockRunsLonger', () => {
+		expect(
+			breaksBefore([
+				span('08:00', '12:00', 4),
+				span('09:00', '10:00', 1),
+				span('12:30', '13:00', 0.5)
+			])
+		).toEqual([0, 0, 30]);
+	});
+
+	it('shouldCountBilledBlocks_whenTheyFillTheGap', () => {
+		expect(
+			breaksBefore(
+				[span('08:00', '09:00', 1), span('10:00', '11:00', 1)],
+				[span('09:00', '10:00', 1)]
+			)
+		).toEqual([0, 0]);
+	});
+
+	it('shouldSkipRowsWithoutTimes_whenDurationOnly', () => {
+		expect(
+			breaksBefore([
+				span('08:00', '09:00', 1),
+				null,
+				{ start: null, end: null, hours: 1 },
+				span('09:30', '10:00', 0.5)
+			])
+		).toEqual([0, 0, 0, 30]);
 	});
 });
 
