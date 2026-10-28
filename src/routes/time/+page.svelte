@@ -69,6 +69,9 @@
 					<tr class="day" class:current={day === data.day}>
 						<td colspan="3">
 							<a href="?day={day}">{formatWeekday(day)} {formatDay(day)}</a>
+							{#if day !== data.day && list.some((e) => !e.invoiceId && !e.billedOutside)}
+								<a class="edit" href="?day={day}">bearbeiten</a>
+							{/if}
 							{#if warnings.length}
 								<span class="warn">⚠ {warnings.join(' ')}</span>
 							{/if}
@@ -159,6 +162,14 @@
 	.day a {
 		color: var(--text);
 		text-decoration: none;
+	}
+	.edit {
+		margin-left: 0.75rem;
+		font-weight: 400;
+		font-size: 0.85rem;
+	}
+	.day a.edit {
+		color: var(--accent);
 	}
 	.warn {
 		margin-left: 0.75rem;
