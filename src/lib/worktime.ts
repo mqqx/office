@@ -62,3 +62,36 @@ export function dayWarnings(spans: Span[]): string[] {
 		);
 	return warnings;
 }
+
+export type DayLine<T> =
+	| { kind: 'client'; key: string; clientName: string; hours: number }
+	| { kind: 'entry'; key: string; entry: T }
+	| { kind: 'break'; key: string; minutes: number };
+
+/**
+ * A day as it reads in the month list: entries in order of time (those without times last),
+ * a client heading whenever the client changes, and a break line for every gap of at least
+ * 15 minutes between spans.
+ */
+export function dayLines<T extends Span & { id: number; clientId: number; clientName: string }>(
+	entries: T[]
+): DayLine<T>[] {
+	const sorted = entries
+		.map((entry, i) => ({ entry, i, at: interval(entry) }))
+		.sort((a, b) => (a.at && b.at ? a.at[0] - b.at[0] : a.at ? -1 : b.at ? 1 : a.i - b.i));
+	const lines: DayLine<T>[] = [];
+	let heading = null as Extract<DayLine<T>, { kind: 'client' }> | null;
+	let end: number | null = null;
+	for (const { entry, at } of sorted) {
+		if (at && end !== null && at[0] - end >= 15)
+			lines.push({ kind: 'break', key: `b${entry.id}`, minutes: at[0] - end });
+		if (heading?.clientName !== entry.clientName) {
+			heading = { kind: 'client', key: `c${entry.id}`, clientName: entry.clientName, hours: 0 };
+			lines.push(heading);
+		}
+		heading.hours += entry.hours;
+		lines.push({ kind: 'entry', key: `e${entry.id}`, entry });
+		if (at) end = Math.max(end ?? 0, at[1]);
+	}
+	return lines;
+}

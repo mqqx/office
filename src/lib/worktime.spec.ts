@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayWarnings, overlaps } from './worktime.ts';
+import { dayLines, dayWarnings, overlaps } from './worktime.ts';
 
 const span = (start: string, end: string, hours: number) => ({ start, end, hours });
 
@@ -71,5 +71,45 @@ describe('overlaps', () => {
 			[0, 2],
 			[1, 2]
 		]);
+	});
+});
+
+describe('dayLines', () => {
+	let id = 0;
+	const entry = (clientName: string, start: string | null, end: string | null, hours: number) => ({
+		id: ++id,
+		clientId: clientName.length,
+		clientName,
+		start,
+		end,
+		hours
+	});
+
+	it('shouldOrderByTimeWithHeadingsAndBreaks_whenClientsAlternate', () => {
+		const lines = dayLines([
+			entry('Beta', '13:00', '14:00', 1),
+			entry('Alpha', '08:00', '10:00', 2),
+			entry('Alpha', '10:00', '12:15', 2.25),
+			entry('Alpha', null, null, 0.5)
+		]);
+
+		expect(
+			lines.map((l) =>
+				l.kind === 'client'
+					? `${l.clientName} ${l.hours}`
+					: l.kind === 'break'
+						? `Pause ${l.minutes}`
+						: `${l.entry.start ?? '-'}`
+			)
+		).toEqual(['Alpha 4.25', '08:00', '10:00', 'Pause 45', 'Beta 1', '13:00', 'Alpha 0.5', '-']);
+	});
+
+	it('shouldShowNoBreak_whenGapIsShorterThan15Minutes', () => {
+		const lines = dayLines([
+			entry('Alpha', '08:00', '10:00', 2),
+			entry('Alpha', '10:10', '11:00', 0.75)
+		]);
+
+		expect(lines.map((l) => l.kind)).toEqual(['client', 'entry', 'entry']);
 	});
 });

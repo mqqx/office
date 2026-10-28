@@ -3,7 +3,7 @@
 	import TimeTabs from '#lib/components/TimeTabs.svelte';
 	import { formatDay, formatMonth, formatWeekday } from '#lib/days.ts';
 	import { formatHours } from '#lib/money.ts';
-	import { dayWarnings } from '#lib/worktime.ts';
+	import { dayLines, dayWarnings } from '#lib/worktime.ts';
 	import type { TimeEntry } from '#lib/server/time.ts';
 	import type { PageProps } from './$types';
 
@@ -60,10 +60,7 @@
 	<div class="card table-wrap">
 		<table>
 			<thead>
-				<tr
-					><th>Kunde · Thema</th><th>Tätigkeit</th><th>Zeit</th><th class="num">Std.</th><th
-					></th></tr
-				>
+				<tr><th>Zeit</th><th>Thema</th><th>Tätigkeit</th><th class="num">Std.</th><th></th></tr>
 			</thead>
 			<tbody>
 				{#each days as [day, list] (day)}
@@ -78,23 +75,39 @@
 						<td class="num"><strong>{formatHours(sum(list))}</strong></td>
 						<td></td>
 					</tr>
-					{#each list as entry (entry.id)}
-						<tr>
-							<td>
-								{entry.clientName}{#if entry.topic}<span class="muted">{` · ${entry.topic}`}</span
-									>{/if}
-							</td>
-							<td>{entry.description}</td>
-							<td class="nowrap muted">{entry.start ? `${entry.start}–${entry.end}` : ''}</td>
-							<td class="num">{formatHours(entry.hours)}</td>
-							<td class="num">
-								{#if entry.invoiceId}
-									<a class="badge paid" href="/invoices/{entry.invoiceId}">{entry.invoiceNumber}</a>
-								{:else if entry.billedOutside}
-									<span class="badge paid" title="Außerhalb der App abgerechnet">extern</span>
-								{/if}
-							</td>
-						</tr>
+					{#each dayLines(list) as line (line.key)}
+						{#if line.kind === 'client'}
+							<tr class="client">
+								<td colspan="3">{line.clientName}</td>
+								<td class="num">{formatHours(line.hours)}</td>
+								<td></td>
+							</tr>
+						{:else if line.kind === 'break'}
+							<tr class="break">
+								<td colspan="5">
+									Pause · {line.minutes < 60
+										? `${line.minutes} min`
+										: `${formatHours(line.minutes / 60)} h`}
+								</td>
+							</tr>
+						{:else}
+							{@const entry = line.entry}
+							<tr>
+								<td class="nowrap muted">{entry.start ? `${entry.start}–${entry.end}` : ''}</td>
+								<td class="nowrap muted">{entry.topic ?? ''}</td>
+								<td>{entry.description}</td>
+								<td class="num">{formatHours(entry.hours)}</td>
+								<td class="num">
+									{#if entry.invoiceId}
+										<a class="badge paid" href="/invoices/{entry.invoiceId}"
+											>{entry.invoiceNumber}</a
+										>
+									{:else if entry.billedOutside}
+										<span class="badge paid" title="Außerhalb der App abgerechnet">extern</span>
+									{/if}
+								</td>
+							</tr>
+						{/if}
 					{/each}
 				{/each}
 			</tbody>
@@ -151,6 +164,21 @@
 		font-weight: 400;
 		font-size: 0.85rem;
 		color: var(--warn);
+	}
+	.client td {
+		font-size: 0.8rem;
+		font-weight: 600;
+		color: var(--muted);
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		padding-top: 0.6rem;
+		padding-bottom: 0.25rem;
+	}
+	.break td {
+		padding: 0.15rem 0.5rem;
+		font-size: 0.8rem;
+		color: var(--muted);
+		background: repeating-linear-gradient(-45deg, transparent 0 6px, var(--line) 6px 7px);
 	}
 	.day.current td {
 		background: var(--accent-soft);
