@@ -1,0 +1,112 @@
+# Decision log
+
+What was decided, when, and **why**: the reasoning that is expensive to reconstruct and easy to
+re-litigate.
+
+Two rules keep it usable:
+
+- **Append-only, stable numbers.** A decision keeps its `D<n>` forever, so `decisions.md#d7` stays a
+  valid link (each heading carries its own `<a id="d7">`). A decision that turns out wrong gets a
+  _Superseded by …_ line and stays; it is not edited away, because the reasoning that led there is
+  the part worth keeping. A new decision adds its row to the [index](#index), and a superseding one
+  fills in the old row's last column.
+- **Answers only, no open items.** Anything still unknown belongs in an issue or a conversation, not
+  here.
+
+The code is generic and so is this file: no client names, no real figures.
+
+---
+
+## Index
+
+|             | Decision                                                           | Superseded |
+| ----------- | ------------------------------------------------------------------ | ---------- |
+| [D1](#d1)   | Time is tracked in quarter hours                                   |            |
+| [D2](#d2)   | A row is a duration or a span; start and end are optional          |            |
+| [D3](#d3)   | No break field: a break is the gap between rows                    |            |
+| [D4](#d4)   | One free-text topic per row, printed as "topic: activity"          |            |
+| [D5](#d5)   | No AI or GitLab integration inside the app                         |            |
+| [D6](#d6)   | Imported sheets keep every row, including ones their sums missed   |            |
+| [D7](#d7)   | Hours billed before the app are flagged, not given invoices        |            |
+| [D8](#d8)   | A client's hourly rate changes from a date                         |            |
+| [D9](#d9)   | Working-time limits warn, they don't block                         |            |
+| [D10](#d10) | Overlapping times of one client can't be saved                     |            |
+| [D11](#d11) | The books combine bookings and app invoices, and show capped hours |            |
+
+---
+
+## 2026-10-27 · Day editor
+
+### <a id="d1"></a>D1 — Time is tracked in quarter hours
+
+Every time is rounded to 15 minutes. Finer adds bookkeeping without adding proof; coarser would be
+too thin as evidence towards a client. Long blocks stay long blocks: the quarter hour is the
+resolution, not the size of an entry.
+
+### <a id="d2"></a>D2 — A row is a duration or a span; start and end are optional
+
+A row takes either a duration (`1,5`, `1:30`, `90m`, `1h 15m`) or a span (`9–10:30`, past midnight
+allowed). A span stores its start and end; a duration stores hours only. Logging to a ticket rarely
+has exact times, but where they exist they back the hours up, and they make break and overlap
+checks possible ([D9](#d9), [D10](#d10)).
+
+### <a id="d3"></a>D3 — No break field: a break is the gap between rows
+
+A contractor bills worked time, so a break only ever subtracted from a total. With rows instead of
+one start/end per day, the break is simply the time no row covers.
+
+### <a id="d4"></a>D4 — One free-text topic per row, printed as "topic: activity"
+
+Below the client sits a topic (project, end customer, subject), free text suggested from earlier
+entries rather than a managed list. The invoice's timesheet prints it as a prefix, which is how the
+spreadsheets wrote it by hand.
+
+### <a id="d5"></a>D5 — No AI or GitLab integration inside the app
+
+Drafting entries from commits worked well as a supervised session, but inside the app it would need
+credentials for an LLM and the code host and could spend money unattended. It stays a script run by
+hand.
+
+---
+
+## 2026-10-28 · History, rates, limits and the books
+
+### <a id="d6"></a>D6 — Imported sheets keep every row, including ones their sums missed
+
+Some sheet days had a SUM range that skipped a row, so those hours were never billed. They are
+imported anyway: the row records work that happened. Tracked hours of those months therefore sit a
+little above billed hours, which [D11](#d11) makes visible.
+
+### <a id="d7"></a>D7 — Hours billed before the app are flagged, not given invoices
+
+Old invoices have no number or PDF the app could hold, so imported hours carry a "billed outside the
+app" flag instead of an invoice. Flagged hours count as billed everywhere, never land on a new
+invoice and are read-only in the day editor. A client's page sets the flag up to a date.
+
+### <a id="d8"></a>D8 — A client's hourly rate changes from a date
+
+A client keeps a list of rate changes: the day a rate took effect and the rate before it. Each hour
+is valued at the rate of its day; the client's own rate is the one since the latest change and is
+what new invoices use. Rejected: a rate on every time entry, because rates change from a date and a
+per-entry rate would have to be maintained row by row.
+
+### <a id="d9"></a>D9 — Working-time limits warn, they don't block
+
+Following ArbZG §§ 3–4, a day warns past 8 hours of work and when breaks fall short: 30 minutes past
+6 hours, 45 past 9. Only gaps of at least 15 minutes count as a break, and breaks are judged only
+when every block of the day has times. These are warnings: the log records what happened, even when
+it shouldn't have.
+
+### <a id="d10"></a>D10 — Overlapping times of one client can't be saved
+
+Two spans of the same client that overlap are always a typo, and they inflate billed hours. Saving
+the day is refused, also against already billed entries of that day. Overlaps across clients, and
+those in billed history, only warn: history was billed that way and stays as it is.
+
+### <a id="d11"></a>D11 — The books combine bookings and app invoices, and show capped hours
+
+The accounting page reads two sources: bookings (invoices sent before the app, and expenses, with
+signed amounts) and invoices issued in the app. An invoice row shows its billed hours next to the
+hours tracked for that client and month; more tracked than billed means a cap applied, such as a
+monthly maximum. A year counts invoices by the day they were sent and expenses by the day they were
+paid, as the old spreadsheet did.
