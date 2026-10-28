@@ -87,6 +87,16 @@ const MIGRATIONS = [
 	// Hours billed before the app kept invoices: they count as billed, but no invoice lists them
 	`
 	ALTER TABLE time_entry ADD COLUMN billed_outside INTEGER NOT NULL DEFAULT 0;
+	`,
+	// When a client's hourly rate changed and what it was before; the client's own rate is the
+	// one since the latest change. Values hours at the rate of their day.
+	`
+	CREATE TABLE client_rate (
+		client_id INTEGER NOT NULL REFERENCES client(id),
+		changed_on TEXT NOT NULL,
+		rate_before REAL NOT NULL,
+		PRIMARY KEY (client_id, changed_on)
+	);
 	`
 ];
 

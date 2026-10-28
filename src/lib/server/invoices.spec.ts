@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createClient, getClient } from './clients.ts';
+import { changeRate, createClient, getClient, listRateChanges } from './clients.ts';
 import { openDb, type Db } from './db.ts';
 import {
 	cancel,
@@ -13,7 +13,14 @@ import {
 	updateDraft
 } from './invoices.ts';
 import { getNextNumber, saveIssuer, setNextNumber } from './settings.ts';
-import { addTime, listTime, markBilledOutside, replaceDay, unbilledHours } from './time.ts';
+import {
+	addTime,
+	listTime,
+	markBilledOutside,
+	replaceDay,
+	statEntries,
+	unbilledHours
+} from './time.ts';
 
 let db: Db;
 let clientId: number;
@@ -235,6 +242,39 @@ describe('billed outside the app', () => {
 
 		expect(listTime(db, '2026-09-30', '2026-09-30')).toMatchObject([
 			{ description: 'Sept', billedOutside: true, invoiceId: null }
+		]);
+	});
+});
+
+describe('rate changes', () => {
+	const rates = () => statEntries(db, '2000-01-01', '2100-12-31', null).map((e) => [e.day, e.rate]);
+
+	beforeEach(() => {
+		for (const day of ['2023-05-31', '2023-06-01', '2026-12-31', '2027-01-01'])
+			addTime(db, { clientId, day, hours: 1, description: 'Arbeit' });
+	});
+
+	it('shouldValueHoursAtTheRateOfTheirDay_whenRateChanged', () => {
+		changeRate(db, clientId, { changedOn: '2027-01-01', rate: 70, rateBefore: 60 });
+
+		expect(getClient(db, clientId)!.hourlyRate).toBe(70);
+		expect(rates()).toEqual([
+			['2023-05-31', 60],
+			['2023-06-01', 60],
+			['2026-12-31', 60],
+			['2027-01-01', 70]
+		]);
+	});
+
+	it('shouldFillInTheHistory_whenAnEarlierChangeIsAdded', () => {
+		changeRate(db, clientId, { changedOn: '2027-01-01', rate: 70, rateBefore: 60 });
+		changeRate(db, clientId, { changedOn: '2023-06-01', rate: 60, rateBefore: 50 });
+
+		expect(getClient(db, clientId)!.hourlyRate).toBe(70);
+		expect(rates().map(([, rate]) => rate)).toEqual([50, 60, 60, 70]);
+		expect(listRateChanges(db, clientId)).toEqual([
+			{ changedOn: '2023-06-01', rateBefore: 50, rate: 60 },
+			{ changedOn: '2027-01-01', rateBefore: 60, rate: 70 }
 		]);
 	});
 });

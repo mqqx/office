@@ -1,8 +1,11 @@
 import { isTax } from '#lib/invoice.ts';
 import { db } from '#lib/server/app.ts';
 import {
+	changeRate,
 	createClient,
+	deleteRateChange,
 	getClient,
+	listRateChanges,
 	suggestClientNumber,
 	updateClient,
 	type ClientInput
@@ -20,7 +23,12 @@ export const load: PageServerLoad = ({ params }) => {
 		return { client: null, suggestedNumber: suggestClientNumber(db()), banks };
 	const client = getClient(db(), Number(params.id));
 	if (!client) error(404, 'Kunde nicht gefunden');
-	return { client, suggestedNumber: client.number, banks };
+	return {
+		client,
+		suggestedNumber: client.number,
+		banks,
+		rateChanges: listRateChanges(db(), client.id)
+	};
 };
 
 export const actions: Actions = {
@@ -57,5 +65,18 @@ export const actions: Actions = {
 		const through = text(await request.formData(), 'through');
 		if (!isDay(through)) return fail(400, { billedProblem: 'Bis wann?' });
 		return { marked: markBilledOutside(db(), Number(params.id), through), through };
+	},
+	/** A new hourly rate from a given day; hours before it keep the rate they had */
+	changeRate: async ({ params, request }) => {
+		const form = await request.formData();
+		const changedOn = text(form, 'changedOn');
+		const [rate, rateBefore] = [amount(form, 'rate'), amount(form, 'rateBefore')];
+		if (!isDay(changedOn) || !rate || rate <= 0 || !rateBefore || rateBefore <= 0)
+			return fail(400, { rateProblem: 'Datum, neuer und bisheriger Stundensatz ausfüllen.' });
+		changeRate(db(), Number(params.id), { changedOn, rate, rateBefore });
+		return { rateChanged: true };
+	},
+	deleteRate: async ({ params, request }) => {
+		deleteRateChange(db(), Number(params.id), text(await request.formData(), 'changedOn'));
 	}
 };

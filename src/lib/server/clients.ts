@@ -90,3 +90,62 @@ export function updateClient(db: Db, id: number, input: ClientInput & { archived
 		id
 	);
 }
+
+export interface RateChange {
+	/** First day of the new rate */
+	changedOn: string;
+	rateBefore: number;
+	/** The rate from that day on: the next change's rate before, or the client's current rate */
+	rate: number | null;
+}
+
+export function listRateChanges(db: Db, clientId: number): RateChange[] {
+	const changes = db
+		.prepare(
+			`SELECT changed_on AS changedOn, rate_before AS rateBefore FROM client_rate
+			 WHERE client_id = ? ORDER BY changed_on`
+		)
+		.all(clientId) as { changedOn: string; rateBefore: number }[];
+	const current = getClient(db, clientId)?.hourlyRate ?? null;
+	return changes.map((c, i) => ({ ...c, rate: changes[i + 1]?.rateBefore ?? current }));
+}
+
+/**
+ * Records that the hourly rate changed on this day. The latest change also becomes the
+ * client's rate, which new invoices use; an earlier one only fills in the history.
+ */
+export function changeRate(
+	db: Db,
+	clientId: number,
+	change: { changedOn: string; rate: number; rateBefore: number }
+) {
+	db.exec('BEGIN');
+	try {
+		db.prepare(
+			'INSERT OR REPLACE INTO client_rate (client_id, changed_on, rate_before) VALUES (?, ?, ?)'
+		).run(clientId, change.changedOn, change.rateBefore);
+		const later = db
+			.prepare('SELECT 1 FROM client_rate WHERE client_id = ? AND changed_on > ?')
+			.get(clientId, change.changedOn);
+		if (later) {
+			// The rate from this day on is what the next change had as its rate before
+			db.prepare(
+				`UPDATE client_rate SET rate_before = ? WHERE client_id = ? AND changed_on =
+				 (SELECT min(changed_on) FROM client_rate WHERE client_id = ? AND changed_on > ?)`
+			).run(change.rate, clientId, clientId, change.changedOn);
+		} else {
+			db.prepare('UPDATE client SET hourly_rate = ? WHERE id = ?').run(change.rate, clientId);
+		}
+		db.exec('COMMIT');
+	} catch (e) {
+		db.exec('ROLLBACK');
+		throw e;
+	}
+}
+
+export function deleteRateChange(db: Db, clientId: number, changedOn: string) {
+	db.prepare('DELETE FROM client_rate WHERE client_id = ? AND changed_on = ?').run(
+		clientId,
+		changedOn
+	);
+}

@@ -149,7 +149,7 @@ export function suggestions(db: Db) {
 	};
 }
 
-/** Entries for the statistics, valued at each client's current hourly rate */
+/** Entries for the statistics, valued at the client's hourly rate on their day */
 export function statEntries(
 	db: Db,
 	from: string,
@@ -159,7 +159,11 @@ export function statEntries(
 	return db
 		.prepare(
 			`SELECT t.day, t.hours, t.client_id AS clientId, c.name AS clientName, t.topic,
-				t.description, c.hourly_rate AS rate
+				t.description, coalesce(
+					(SELECT r.rate_before FROM client_rate r WHERE r.client_id = t.client_id
+					 AND r.changed_on > t.day ORDER BY r.changed_on LIMIT 1),
+					c.hourly_rate
+				) AS rate
 			 FROM time_entry t JOIN client c ON c.id = t.client_id
 			 WHERE t.day BETWEEN ? AND ? AND (? IS NULL OR t.client_id = ?) ORDER BY t.day, t.id`
 		)

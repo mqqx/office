@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import BankChoice from '#lib/components/BankChoice.svelte';
 	import { formatDay } from '#lib/days.ts';
+	import { formatEuro } from '#lib/money.ts';
 	import { TAX_LABELS, TAXES } from '#lib/invoice.ts';
 	import type { PageProps } from './$types';
 
@@ -65,6 +66,51 @@
 	</div>
 </form>
 
+{#if client && data.rateChanges}
+	<h2>Stundensatz-Verlauf</h2>
+	<div class="card rates">
+		<p class="muted">
+			Ändert sich der Satz ab einem Tag, gilt für Stunden davor weiter der bisherige; die Auswertung
+			rechnet jede Stunde zum Satz ihres Tages.
+		</p>
+		{#if data.rateChanges.length}
+			<table>
+				<thead>
+					<tr><th>Ab</th><th class="num">Bisher</th><th class="num">Neu</th><th></th></tr>
+				</thead>
+				<tbody>
+					{#each data.rateChanges as change (change.changedOn)}
+						<tr>
+							<td>{formatDay(change.changedOn)}</td>
+							<td class="num">{formatEuro(change.rateBefore)}</td>
+							<td class="num">{change.rate === null ? '–' : formatEuro(change.rate)}</td>
+							<td class="num">
+								<form method="POST" action="?/deleteRate" use:enhance>
+									<input type="hidden" name="changedOn" value={change.changedOn} />
+									<button class="danger small" aria-label="Änderung löschen">×</button>
+								</form>
+							</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		{/if}
+		<form class="row" method="POST" action="?/changeRate" use:enhance>
+			<label>Ab <input name="changedOn" type="date" required /></label>
+			<label>
+				Neuer Satz (€)
+				<input name="rate" inputmode="decimal" required />
+			</label>
+			<label>
+				Bisher (€)
+				<input name="rateBefore" inputmode="decimal" value={de(client.hourlyRate)} required />
+			</label>
+			<button class="secondary">Satz ändern</button>
+		</form>
+		{#if form && 'rateProblem' in form}<p class="error">{form.rateProblem}</p>{/if}
+	</div>
+{/if}
+
 {#if client}
 	<h2>Schon abgerechnet</h2>
 	<form class="card billed" method="POST" action="?/billedOutside" use:enhance>
@@ -88,7 +134,20 @@
 	.billed p {
 		margin: 0 0 0.75rem;
 	}
-	.billed .row {
+	.rates > p {
+		margin: 0 0 0.75rem;
+	}
+	.rates table {
+		margin-bottom: 0.75rem;
+	}
+	.rates .row label {
+		width: 9.5rem;
+	}
+	.small {
+		padding: 0.1rem 0.5rem;
+	}
+	.billed .row,
+	.rates .row {
 		display: flex;
 		align-items: end;
 		gap: 0.75rem;
