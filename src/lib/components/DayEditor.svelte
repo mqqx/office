@@ -4,7 +4,7 @@
 	import { tick } from 'svelte';
 	import { addDays, formatDay, formatWeekday } from '#lib/days.ts';
 	import { formatDuration, formatTime, parseDuration, parsePastedRows } from '#lib/duration.ts';
-	import { dayWarnings, inOrder, overlaps, type Span } from '#lib/worktime.ts';
+	import { dayWarnings, giveWay, inOrder, overlaps, type Span } from '#lib/worktime.ts';
 	import type { Client } from '#lib/server/clients.ts';
 	import type { TimeEntry } from '#lib/server/time.ts';
 	import type { DaySuggestion } from '#lib/suggest.ts';
@@ -113,14 +113,15 @@
 
 	/**
 	 * Rows whose times overlap another block of the same client, billed ones included, which the
-	 * save refuses (D10): what with. Across clients times may overlap (D20).
+	 * save refuses (D10): what with. Across clients times may overlap (D20). A row overlapping a
+	 * billed entry can't take priority (D21): billed entries never give way.
 	 */
 	const clashes = $derived.by(() => {
 		const blocks = [
 			...billed.map((e) => ({ span: e as Span, clientId: String(e.clientId), row: null })),
 			...rows.map((r) => ({ span: parseDuration(r.time), clientId: r.clientId, row: r.id }))
 		].filter((b): b is typeof b & { span: Span } => b.span !== null);
-		const found = new Map<number, { with: string[] }>();
+		const found = new Map<number, { with: string[]; billed: boolean }>();
 		for (const [a, b] of overlaps(blocks.map((b) => b.span))) {
 			if (blocks[a].clientId !== blocks[b].clientId) continue;
 			for (const [self, other] of [
@@ -128,8 +129,9 @@
 				[blocks[b], blocks[a]]
 			]) {
 				if (self.row === null) continue;
-				const clash = found.get(self.row) ?? { with: [] };
+				const clash = found.get(self.row) ?? { with: [], billed: false };
 				clash.with.push(formatDuration(other.span));
+				clash.billed ||= other.row === null;
 				found.set(self.row, clash);
 			}
 		}
@@ -151,6 +153,42 @@
 	function remove(i: number) {
 		rows.splice(i, 1);
 		rows = withBlank(rows);
+	}
+
+	/**
+	 * The row takes priority (D21): every row of its client it overlaps gives up that time, split
+	 * in two when the row lies inside it. Nothing is saved yet; a row it covers completely would
+	 * go, so that is asked first.
+	 */
+	function prevail(i: number) {
+		const winner = parseDuration(rows[i].time);
+		if (!winner) return;
+		const losers = rows.flatMap((r, k) => {
+			const span = parseDuration(r.time);
+			if (k === i || !span || r.clientId !== rows[i].clientId) return [];
+			const left = giveWay(winner, span);
+			return left.length === 1 && left[0] === span ? [] : [{ r, span, left }];
+		});
+		const gone = losers.filter(({ left }) => left.length === 0);
+		const one = gone.length === 1;
+		const question =
+			`${formatDuration(winner)} überdeckt ${one ? 'diese Buchung' : 'diese Buchungen'} ganz, ` +
+			`${one ? 'sie wird' : 'sie werden'} entfernt:\n\n` +
+			gone.map(({ r, span }) => `${formatDuration(span)} ${r.description}`).join('\n');
+		if (gone.length && !confirm(question)) return;
+		const after = new Map(losers.map(({ r, left }) => [r.id, left]));
+		rows = withBlank(
+			sorted(
+				rows.flatMap((r) => {
+					const left = after.get(r.id);
+					if (!left) return [r];
+					return left.map((span, k) => {
+						const time = `${span.start}–${span.end}`;
+						return k === 0 ? Object.assign(r, { time }) : row({ ...r, time });
+					});
+				})
+			)
+		);
 	}
 
 	function copyPrevious() {
@@ -355,6 +393,14 @@
 				aria-label="Tätigkeit"
 			/>
 			<span class="tools">
+				{#if clash && !clash.billed}
+					<button
+						type="button"
+						class="secondary small"
+						title="Diese Zeit behalten: überschneidende Buchungen desselben Kunden weichen aus"
+						onclick={() => prevail(i)}>Vorrang</button
+					>
+				{/if}
 				<button
 					type="button"
 					class="secondary small"

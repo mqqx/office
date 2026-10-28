@@ -41,6 +41,7 @@ The code is generic and so is this file: no client names, no real figures.
 | [D18](#d18) | A sync starts at the open day when that lies before the newest entry         |                                                                |
 | [D19](#d19) | A strict CSP and a locked-down container on top of Cloudflare Access         |                                                                |
 | [D20](#d20) | The day editor falls into order of time and marks overlapping times          |                                                                |
+| [D21](#d21) | A time can take priority, and what it overlaps gives way                     |                                                                |
 
 ---
 
@@ -235,3 +236,12 @@ client: a time that overlaps another block of its client, billed ones included, 
 names what it overlaps, since the save refuses it ([D10](#d10)). Across clients times may overlap
 without a mark or a warning, also in the month list; two clients can share an hour, a call for
 one while a build runs for the other.
+
+### <a id="d21"></a>D21 — A time can take priority, and what it overlaps gives way
+
+A long block often has a short one inside it that counts on its own, a meeting in an afternoon of
+work. A marked row's _Vorrang_ keeps its time, and every row of its client it overlaps gives
+that time up: split in two when the row lies inside it, trimmed when it covers a start or an end.
+It is an edit in the editor, not a stored flag: once split, nothing overlaps, and nothing is saved
+until the day is. A row it covers completely would go, so that is asked first, naming the rows.
+Billed entries never give way, so a row overlapping one has no _Vorrang_.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayLines, dayWarnings, inOrder, overlaps } from './worktime.ts';
+import { dayLines, dayWarnings, giveWay, inOrder, overlaps } from './worktime.ts';
 
 const span = (start: string, end: string, hours: number) => ({ start, end, hours });
 
@@ -82,6 +82,48 @@ describe('overlaps', () => {
 		).toEqual([
 			[0, 2],
 			[1, 2]
+		]);
+	});
+});
+
+describe('giveWay', () => {
+	it('shouldSplitInTwo_whenWinnerLiesInside', () => {
+		expect(giveWay(span('14:00', '15:00', 1), span('12:00', '17:00', 5))).toEqual([
+			span('12:00', '14:00', 2),
+			span('15:00', '17:00', 2)
+		]);
+	});
+
+	it('shouldTrimTheStart_whenWinnerCoversIt', () => {
+		expect(giveWay(span('11:00', '13:00', 2), span('12:00', '17:00', 5))).toEqual([
+			span('13:00', '17:00', 4)
+		]);
+	});
+
+	it('shouldTrimTheEnd_whenWinnerCoversIt', () => {
+		expect(giveWay(span('16:00', '18:00', 2), span('12:00', '17:00', 5))).toEqual([
+			span('12:00', '16:00', 4)
+		]);
+	});
+
+	it('shouldLeaveNothing_whenWinnerCoversItAll', () => {
+		expect(giveWay(span('11:00', '18:00', 7), span('12:00', '17:00', 5))).toEqual([]);
+		expect(giveWay(span('12:00', '17:00', 5), span('12:00', '17:00', 5))).toEqual([]);
+	});
+
+	it('shouldKeepItAsItIs_whenTheyOnlyTouch', () => {
+		expect(giveWay(span('17:00', '18:00', 1), span('12:00', '17:00', 5))).toEqual([
+			span('12:00', '17:00', 5)
+		]);
+		expect(giveWay(span('17:00', '18:00', 1), { start: null, end: null, hours: 2 })).toEqual([
+			{ start: null, end: null, hours: 2 }
+		]);
+	});
+
+	it('shouldSplitAcrossMidnight_whenLoserEndsNextDay', () => {
+		expect(giveWay(span('23:30', '00:15', 0.75), span('22:00', '01:00', 3))).toEqual([
+			span('22:00', '23:30', 1.5),
+			span('00:15', '01:00', 0.75)
 		]);
 	});
 });

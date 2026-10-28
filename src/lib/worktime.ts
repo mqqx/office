@@ -44,6 +44,26 @@ export function overlaps(spans: Span[]): [number, number][] {
 	return pairs;
 }
 
+const clockOf = (minutes: number) => {
+	const m = minutes % 1440;
+	return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+};
+
+/**
+ * What is left of `loser` once `winner` takes its time (D21): the part before the winner and
+ * the part after it, so none, one or two spans. A loser that doesn't overlap stays as it is.
+ */
+export function giveWay(winner: Span, loser: Span): Span[] {
+	const [w, l] = [interval(winner), interval(loser)];
+	if (!w || !l || !(w[0] < l[1] && l[0] < w[1])) return [loser];
+	const piece = (from: number, to: number): Span => ({
+		hours: (to - from) / 60,
+		start: clockOf(from),
+		end: clockOf(to)
+	});
+	return [...(l[0] < w[0] ? [piece(l[0], w[0])] : []), ...(l[1] > w[1] ? [piece(w[1], l[1])] : [])];
+}
+
 /**
  * What a day breaks of the working-time limits (ArbZG §§ 3, 4): more than 8 hours of work,
  * or too little break — 30 minutes past 6 hours, 45 past 9, counting only gaps of at least

@@ -55,16 +55,61 @@ test('orders the day by time and marks overlaps', async ({ page }) => {
 	await expect(time(0)).not.toHaveClass(marked('clash'));
 	await expect(page.getByText('Zeiten desselben Kunden überschneiden sich.')).toBeVisible();
 
-	// Another client: times may overlap, nothing marked, and the day saves (D20)
+	// Another client: times may overlap, nothing marked or offered, and the day saves (D20)
 	await rows.nth(2).getByLabel('Kunde').selectOption({ label: 'Globex Testing GmbH' });
 	await expect(time(1)).not.toHaveClass(marked('clash'));
 	await expect(time(2)).not.toHaveClass(marked('clash'));
+	await expect(page.getByRole('button', { name: 'Vorrang' })).toHaveCount(0);
 	await expect(page.getByText('Zeiten desselben Kunden überschneiden sich.')).toHaveCount(0);
 	await page.getByRole('button', { name: 'Tag speichern' }).click();
 	await expect(page.getByText('Gespeichert.')).toBeVisible();
 	await page.reload();
 	await expect(activity(0)).toHaveValue('Früher');
 	await expect(activity(2)).toHaveValue('Dazwischen');
+});
+
+test('lets a time take priority, splitting what it overlaps', async ({ page }) => {
+	await page.goto('/time?day=2026-01-06');
+	const rows = page.locator('form.editor .row:not(.labels):not(.billed)');
+	const time = (i: number) => rows.nth(i).getByLabel('Zeit');
+	const activity = (i: number) => rows.nth(i).getByLabel('Tätigkeit');
+	const day = async () => {
+		const list = [];
+		for (let i = 0; i < (await rows.count()) - 1; i++)
+			list.push(`${await time(i).inputValue()} ${await activity(i).inputValue()}`);
+		return list;
+	};
+
+	await time(0).fill('12-17');
+	await activity(0).fill('Lang');
+	await time(1).fill('14-15');
+	await activity(1).fill('Kurz');
+	await time(2).click();
+	await rows.nth(1).getByRole('button', { name: 'Vorrang' }).click();
+	await expect.poll(day).toEqual(['12:00–14:00 Lang', '14-15 Kurz', '15:00–17:00 Lang']);
+	await expect(page.getByRole('button', { name: 'Vorrang' })).toHaveCount(0);
+
+	// Covering a booking completely asks first: cancelled, nothing changes
+	await time(3).fill('13-16');
+	await activity(3).fill('Mitte');
+	await time(4).click();
+	const covered = ['12:00–14:00 Lang', '13-16 Mitte', '14-15 Kurz', '15:00–17:00 Lang'];
+	await expect.poll(day).toEqual(covered);
+	let asked = '';
+	page.once('dialog', (dialog) => {
+		asked = dialog.message();
+		void dialog.dismiss();
+	});
+	await rows.nth(1).getByRole('button', { name: 'Vorrang' }).click();
+	await expect.poll(day).toEqual(covered);
+	expect(asked).toContain('14:00–15:00 Kurz');
+
+	page.once('dialog', (dialog) => void dialog.accept());
+	await rows.nth(1).getByRole('button', { name: 'Vorrang' }).click();
+	await expect.poll(day).toEqual(['12:00–13:00 Lang', '13-16 Mitte', '16:00–17:00 Lang']);
+
+	await page.getByRole('button', { name: 'Tag speichern' }).click();
+	await expect(page.getByText('Gespeichert.')).toBeVisible();
 });
 
 test('previews a draft invoice as PDF', async ({ page }) => {
