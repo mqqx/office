@@ -206,3 +206,17 @@ export function latestDay(db: Db): string | null {
 export function dismissSuggestion(db: Db, day: string, key: string) {
 	db.prepare('INSERT OR IGNORE INTO dismissed_suggestion (day, key) VALUES (?, ?)').run(day, key);
 }
+
+/** The latest entries as written, newest first, as examples of style and topics */
+export function recentEntries(
+	db: Db,
+	limit: number
+): { client: string; topic: string | null; description: string }[] {
+	return db
+		.prepare(
+			`SELECT c.name AS client, t.topic, t.description FROM time_entry t
+			 JOIN client c ON c.id = t.client_id
+			 ORDER BY t.day DESC, t.start_time DESC, t.id DESC LIMIT ?`
+		)
+		.all(limit) as { client: string; topic: string | null; description: string }[];
+}

@@ -1,14 +1,17 @@
-import { GITLAB_TOKEN, GITLAB_URL } from '$app/env/private';
+import { ANTHROPIC_API_KEY, GITLAB_TOKEN, GITLAB_URL } from '$app/env/private';
+import Anthropic from '@anthropic-ai/sdk';
 import { addDays, today } from '#lib/days.ts';
 import { db } from '#lib/server/app.ts';
 import { listClients } from '#lib/server/clients.ts';
 import { isDay } from '#lib/server/forms.ts';
+import { describeDrafts } from '#lib/server/describe.ts';
 import { gitlabActivity } from '#lib/server/gitlab.ts';
 import {
 	dismissSuggestion,
 	dismissedSuggestions,
 	latestDay,
 	listTime,
+	recentEntries,
 	topicsByUse
 } from '#lib/server/time.ts';
 import { parseRepoRules, suggestEntries, type DaySuggestion } from '#lib/suggest.ts';
@@ -18,6 +21,9 @@ import type { RequestHandler } from './$types';
 
 /** How far back a sync reaches at most, so a long pause doesn't page through months */
 const MAX_DAYS = 31;
+/** How many earlier entries show the model the style, and how many activities per block it reads */
+const EXAMPLES = 80;
+const ACTIVITY_LINES = 40;
 
 /**
  * Entries drafted from GitLab activity on every day from the newest one with entries up to
@@ -37,7 +43,8 @@ export const GET: RequestHandler = async () => {
 		error(502, e instanceof Error ? e.message : 'GitLab nicht erreichbar.');
 	}
 
-	const rules = listClients(db()).flatMap((c) => parseRepoRules(c.id, c.repos));
+	const clients = listClients(db());
+	const rules = clients.flatMap((c) => parseRepoRules(c.id, c.repos));
 	const topics = topicsByUse(db(), to);
 	const dismissed = dismissedSuggestions(db(), from, to);
 	const logged = listTime(db(), from, to);
@@ -53,7 +60,39 @@ export const GET: RequestHandler = async () => {
 		}
 	}
 	suggestions.sort((a, b) => a.day.localeCompare(b.day) || a.start.localeCompare(b.start));
+
+	// Commit titles are English and technical; the model words them like the user's entries
+	let notice: string | null = null;
+	if (ANTHROPIC_API_KEY && suggestions.length) {
+		const name = (id: number) => clients.find((c) => c.id === id)?.name ?? '';
+		const drafts = suggestions.map((s) => ({
+			id: `${s.day}|${s.key}`,
+			client: name(s.clientId),
+			topics: topics.filter((t) => t.clientId === s.clientId).map((t) => t.topic),
+			activity: [...new Set(s.sources.map((line) => line.replace(/^\d\d:\d\d /, '')))].slice(
+				0,
+				ACTIVITY_LINES
+			)
+		}));
+		try {
+			const described = await describeDrafts(
+				drafts,
+				recentEntries(db(), EXAMPLES),
+				new Anthropic({ apiKey: ANTHROPIC_API_KEY })
+			);
+			for (const s of suggestions) {
+				const words = described.get(`${s.day}|${s.key}`);
+				if (!words) continue;
+				s.description = words.description;
+				s.topic = words.topic ?? s.topic;
+			}
+		} catch (e) {
+			notice = `Texte ohne KI, weil Claude nicht antwortet: ${e instanceof Error ? e.message : e}`;
+		}
+	}
+
 	return json({
+		notice,
 		from,
 		to,
 		suggestions,

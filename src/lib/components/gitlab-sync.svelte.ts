@@ -12,6 +12,8 @@ class GitLabSync {
 	to = $state('');
 	loading = $state(false);
 	problem = $state<string | null>(null);
+	/** Something that worked only partly, such as texts left as commit titles */
+	notice = $state<string | null>(null);
 
 	async load() {
 		this.loading = true;
@@ -26,7 +28,8 @@ class GitLabSync {
 				unmatched: this.unmatched,
 				activities: this.activities,
 				from: this.from,
-				to: this.to
+				to: this.to,
+				notice: this.notice
 			} = body);
 		} catch (e) {
 			this.problem = e instanceof Error ? e.message : String(e);

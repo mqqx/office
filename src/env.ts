@@ -31,6 +31,11 @@ export const variables = defineEnvVars({
 		description: 'GitLab personal access token with read_api and read_user, for time suggestions',
 		schema: optional
 	},
+	ANTHROPIC_API_KEY: {
+		description:
+			'Claude API key, to word GitLab suggestions in German; without it they keep commit titles',
+		schema: optional
+	},
 	DEV_USER: {
 		description: 'Email to act as when running `vite dev` without Cloudflare Access',
 		schema: optional

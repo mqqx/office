@@ -15,7 +15,8 @@ SvelteKit + SQLite (`node:sqlite`), hinter Cloudflare Access, gebaut wie `../tra
   Themen und Tätigkeiten werden aus früheren Einträgen vorgeschlagen, ein Vortag lässt sich
   übernehmen, und aus einer Tabelle kopierte Zeilen werden beim Einfügen zu Einträgen. Mit
   `GITLAB_TOKEN` schlägt _GitLab abgleichen_ Zeilen aus der GitLab-Aktivität des Tages vor; welche
-  Projekte zu welchem Kunden gehören, steht beim Kunden.
+  Projekte zu welchem Kunden gehören, steht beim Kunden. Mit `ANTHROPIC_API_KEY` formuliert Claude Haiku die Vorschläge
+  als kurze deutsche Zeile im Stil der bisherigen Einträge und wählt das Thema.
   _Auswertung:_ Ø pro Tag und Woche, Stunden je Monat, KW, Kunde und Thema, Wert zum Stundensatz und
   Suche über alle Einträge mit Anteil an der Zeit
 - **Rechnungen:** Entwurf mit PDF-Vorschau → _Ausstellen_ (nächste Nummer, Inhalt und PDF werden

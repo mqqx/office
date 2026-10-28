@@ -202,6 +202,7 @@
 	</div>
 
 	{#if sync.problem}<p class="error">{sync.problem}</p>{/if}
+	{#if sync.notice}<p class="muted hint">{sync.notice}</p>{/if}
 	{#if sync.suggestions}
 		<div class="suggestions">
 			{#each suggested as s (s.key)}

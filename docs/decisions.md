@@ -19,23 +19,24 @@ The code is generic and so is this file: no client names, no real figures.
 
 ## Index
 
-|             | Decision                                                                     | Superseded                              |
-| ----------- | ---------------------------------------------------------------------------- | --------------------------------------- |
-| [D1](#d1)   | Time is tracked in quarter hours                                             |                                         |
-| [D2](#d2)   | A row is a duration or a span; start and end are optional                    |                                         |
-| [D3](#d3)   | No break field: a break is the gap between rows                              |                                         |
-| [D4](#d4)   | One free-text topic per row, printed as "topic: activity"                    |                                         |
-| [D5](#d5)   | No AI or GitLab integration inside the app                                   | [D13](#d13)                             |
-| [D6](#d6)   | Imported sheets keep every row, including ones their sums missed             |                                         |
-| [D7](#d7)   | Hours billed before the app are flagged, not given invoices                  |                                         |
-| [D8](#d8)   | A client's hourly rate changes from a date                                   |                                         |
-| [D9](#d9)   | Working-time limits warn, they don't block                                   |                                         |
-| [D10](#d10) | Overlapping times of one client can't be saved                               |                                         |
-| [D11](#d11) | The books combine bookings and app invoices, and show capped hours           |                                         |
-| [D12](#d12) | The month list reads a day in order of time, with client headings and breaks |                                         |
-| [D13](#d13) | Entries are suggested from GitLab activity by fixed rules, without AI        | [D14](#d14) (topic), [D15](#d15) (days) |
-| [D14](#d14) | A suggestion's topic comes from its titles, not from the project             |                                         |
-| [D15](#d15) | A sync covers every day from the newest entry up to today                    |                                         |
+|             | Decision                                                                     | Superseded                                                     |
+| ----------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| [D1](#d1)   | Time is tracked in quarter hours                                             |                                                                |
+| [D2](#d2)   | A row is a duration or a span; start and end are optional                    |                                                                |
+| [D3](#d3)   | No break field: a break is the gap between rows                              |                                                                |
+| [D4](#d4)   | One free-text topic per row, printed as "topic: activity"                    |                                                                |
+| [D5](#d5)   | No AI or GitLab integration inside the app                                   | [D13](#d13)                                                    |
+| [D6](#d6)   | Imported sheets keep every row, including ones their sums missed             |                                                                |
+| [D7](#d7)   | Hours billed before the app are flagged, not given invoices                  |                                                                |
+| [D8](#d8)   | A client's hourly rate changes from a date                                   |                                                                |
+| [D9](#d9)   | Working-time limits warn, they don't block                                   |                                                                |
+| [D10](#d10) | Overlapping times of one client can't be saved                               |                                                                |
+| [D11](#d11) | The books combine bookings and app invoices, and show capped hours           |                                                                |
+| [D12](#d12) | The month list reads a day in order of time, with client headings and breaks |                                                                |
+| [D13](#d13) | Entries are suggested from GitLab activity by fixed rules, without AI        | [D14](#d14) (topic), [D15](#d15) (days), [D16](#d16) (wording) |
+| [D14](#d14) | A suggestion's topic comes from its titles, not from the project             |                                                                |
+| [D15](#d15) | A sync covers every day from the newest entry up to today                    |                                                                |
+| [D16](#d16) | Haiku words suggestions in German and picks their topic                      |                                                                |
 
 ---
 
@@ -141,7 +142,7 @@ per day, and one that overlaps an entry of its client counts as logged. Events, 
 the source: one request per page covers every project and branch, at the cost of a push's time
 standing for its commits.
 
-_The topic part is superseded by [D14](#d14), the single day by [D15](#d15)._
+_The topic part is superseded by [D14](#d14), the single day by [D15](#d15), the wording by [D16](#d16)._
 
 ### <a id="d14"></a>D14 — A suggestion's topic comes from its titles, not from the project
 
@@ -152,6 +153,8 @@ title names one, the block gets the topic the client had the most hours of in th
 guess that's right most of the time and quick to change per row. The project path only decides the
 client.
 
+_With a Claude API key, [D16](#d16) picks the topic; this stays the fallback._
+
 ### <a id="d15"></a>D15 — A sync covers every day from the newest entry up to today
 
 Entries are usually caught up after a few days, not daily, so syncing only the open day meant one
@@ -159,3 +162,15 @@ click per day. A sync now drafts every day from the newest one with entries (whi
 logged; what overlaps is hidden anyway) up to today, at most 31 days back, from one events request
 over the whole range. The result stays in the browser while moving between days: the open day's
 suggestions show in the editor, other days are listed as links.
+
+### <a id="d16"></a>D16 — Haiku words suggestions in German and picks their topic
+
+Shortened commit titles stayed English, technical and long, while entries are short German lines;
+rules can't bridge that, so suggestions weren't usable as they were. With an API key set, one call
+per sync to the smallest model (Claude Haiku 5.5, low effort, structured output) gets every block's
+projects and titles, the client's topics and the latest 80 entries as examples, and returns one line
+and a topic per block. The examples carry what rules can't know, such as which abbreviation or
+project means which topic. It costs a fraction of a cent per sync and runs only on the button, never
+unattended, which answers [D5](#d5)'s concern. Without a key, on an error or a refusal, the rule-
+based text and topic stay, with a notice. Commit titles and recent entries leave the server for the
+Claude API for this.
