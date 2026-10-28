@@ -149,6 +149,17 @@ export function suggestions(db: Db) {
 	};
 }
 
+/** Every client's topics, most hours in the last 90 days first, for drafting entries */
+export function topicsByUse(db: Db, day: string): { clientId: number; topic: string }[] {
+	return db
+		.prepare(
+			`SELECT client_id AS clientId, topic FROM time_entry WHERE topic IS NOT NULL
+			 GROUP BY client_id, topic
+			 ORDER BY sum(CASE WHEN day > date(?, '-90 days') THEN hours ELSE 0 END) DESC, max(day) DESC`
+		)
+		.all(day) as { clientId: number; topic: string }[];
+}
+
 /** Entries for the statistics, valued at the client's hourly rate on their day */
 export function statEntries(
 	db: Db,

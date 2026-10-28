@@ -3,7 +3,12 @@ import { db } from '#lib/server/app.ts';
 import { listClients } from '#lib/server/clients.ts';
 import { isDay } from '#lib/server/forms.ts';
 import { gitlabActivity } from '#lib/server/gitlab.ts';
-import { dismissSuggestion, dismissedSuggestions, listTime } from '#lib/server/time.ts';
+import {
+	dismissSuggestion,
+	dismissedSuggestions,
+	listTime,
+	topicsByUse
+} from '#lib/server/time.ts';
 import { parseRepoRules, suggestEntries } from '#lib/suggest.ts';
 import { overlaps } from '#lib/worktime.ts';
 import { error, json } from '@sveltejs/kit';
@@ -22,7 +27,7 @@ export const GET: RequestHandler = async ({ url }) => {
 	} catch (e) {
 		error(502, e instanceof Error ? e.message : 'GitLab nicht erreichbar.');
 	}
-	const { suggestions, unmatched } = suggestEntries(activities, rules);
+	const { suggestions, unmatched } = suggestEntries(activities, rules, topicsByUse(db(), day));
 
 	const dismissed = dismissedSuggestions(db(), day);
 	const logged = listTime(db(), day, day);

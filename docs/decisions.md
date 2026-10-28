@@ -19,21 +19,22 @@ The code is generic and so is this file: no client names, no real figures.
 
 ## Index
 
-|             | Decision                                                                     | Superseded  |
-| ----------- | ---------------------------------------------------------------------------- | ----------- |
-| [D1](#d1)   | Time is tracked in quarter hours                                             |             |
-| [D2](#d2)   | A row is a duration or a span; start and end are optional                    |             |
-| [D3](#d3)   | No break field: a break is the gap between rows                              |             |
-| [D4](#d4)   | One free-text topic per row, printed as "topic: activity"                    |             |
-| [D5](#d5)   | No AI or GitLab integration inside the app                                   | [D13](#d13) |
-| [D6](#d6)   | Imported sheets keep every row, including ones their sums missed             |             |
-| [D7](#d7)   | Hours billed before the app are flagged, not given invoices                  |             |
-| [D8](#d8)   | A client's hourly rate changes from a date                                   |             |
-| [D9](#d9)   | Working-time limits warn, they don't block                                   |             |
-| [D10](#d10) | Overlapping times of one client can't be saved                               |             |
-| [D11](#d11) | The books combine bookings and app invoices, and show capped hours           |             |
-| [D12](#d12) | The month list reads a day in order of time, with client headings and breaks |             |
-| [D13](#d13) | Entries are suggested from GitLab activity by fixed rules, without AI        |             |
+|             | Decision                                                                     | Superseded          |
+| ----------- | ---------------------------------------------------------------------------- | ------------------- |
+| [D1](#d1)   | Time is tracked in quarter hours                                             |                     |
+| [D2](#d2)   | A row is a duration or a span; start and end are optional                    |                     |
+| [D3](#d3)   | No break field: a break is the gap between rows                              |                     |
+| [D4](#d4)   | One free-text topic per row, printed as "topic: activity"                    |                     |
+| [D5](#d5)   | No AI or GitLab integration inside the app                                   | [D13](#d13)         |
+| [D6](#d6)   | Imported sheets keep every row, including ones their sums missed             |                     |
+| [D7](#d7)   | Hours billed before the app are flagged, not given invoices                  |                     |
+| [D8](#d8)   | A client's hourly rate changes from a date                                   |                     |
+| [D9](#d9)   | Working-time limits warn, they don't block                                   |                     |
+| [D10](#d10) | Overlapping times of one client can't be saved                               |                     |
+| [D11](#d11) | The books combine bookings and app invoices, and show capped hours           |                     |
+| [D12](#d12) | The month list reads a day in order of time, with client headings and breaks |                     |
+| [D13](#d13) | Entries are suggested from GitLab activity by fixed rules, without AI        | [D14](#d14) (topic) |
+| [D14](#d14) | A suggestion's topic comes from its titles, not from the project             |                     |
 
 ---
 
@@ -138,3 +139,14 @@ updates counted; they are a draft to rewrite, not a finished line. Dismissed sug
 per day, and one that overlaps an entry of its client counts as logged. Events, not commits, are
 the source: one request per page covers every project and branch, at the cost of a push's time
 standing for its commits.
+
+_The topic part is superseded by [D14](#d14)._
+
+### <a id="d14"></a>D14 — A suggestion's topic comes from its titles, not from the project
+
+One repository holds work for several topics, so a project can't carry a topic. A block takes the
+client's known topic that its titles name most often, matched as whole words in any case and with
+any separator, so "acme bau" names "Acme-Bau" but "internal" doesn't name "Intern". When no
+title names one, the block gets the topic the client had the most hours of in the last 90 days: a
+guess that's right most of the time and quick to change per row. The project path only decides the
+client.

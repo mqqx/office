@@ -1,28 +1,62 @@
 import { describe, expect, it } from 'vitest';
-import { localTime, parseRepoRules, ruleFor, shortTitle, suggestEntries } from './suggest.ts';
+import {
+	localTime,
+	names,
+	parseRepoRules,
+	ruleFor,
+	shortTitle,
+	suggestEntries,
+	topicFor
+} from './suggest.ts';
 
 const rules = [
-	...parseRepoRules(1, 'acme\nacme/deploy/site-one = Site One\n'),
-	...parseRepoRules(2, 'other-org/app = App')
+	...parseRepoRules(1, 'acme\nacme/deploy/site-one\n'),
+	...parseRepoRules(2, 'other-org/app')
 ];
 
 describe('parseRepoRules', () => {
-	it('shouldReadPathAndTopic_whenLineHasEquals', () => {
+	it('shouldReadOnePathPerLine_whenLinesHaveSpaceOrATopic', () => {
 		expect(parseRepoRules(7, ' acme/backend/ = Backend \n\n acme ')).toEqual([
-			{ clientId: 7, prefix: 'acme/backend', topic: 'Backend' },
-			{ clientId: 7, prefix: 'acme', topic: null }
+			{ clientId: 7, prefix: 'acme/backend' },
+			{ clientId: 7, prefix: 'acme' }
 		]);
 	});
 });
 
 describe('ruleFor', () => {
 	it('shouldPickMostSpecificRule_whenSeveralCoverThePath', () => {
-		expect(ruleFor('acme/deploy/site-one', rules)?.topic).toBe('Site One');
+		expect(ruleFor('acme/deploy/site-one', rules)?.prefix).toBe('acme/deploy/site-one');
 		expect(ruleFor('ACME/backend/api', rules)?.prefix).toBe('acme');
 	});
 
 	it('shouldMatchNothing_whenOnlyTheNameStartsAlike', () => {
 		expect(ruleFor('acme-labs/tool', rules)).toBeNull();
+	});
+});
+
+describe('names', () => {
+	it('shouldFindTopic_whenWrittenWithOtherCaseOrSeparator', () => {
+		expect(names('fix: sync report for acme bau', 'Acme-Bau')).toBe(true);
+		expect(names('feat(ACME_BAU): door events', 'Acme-Bau')).toBe(true);
+		expect(names('Doku für Kunde Ä-Bau', 'Ä-Bau')).toBe(true);
+	});
+
+	it('shouldNotFindTopic_whenItIsOnlyPartOfAWord', () => {
+		expect(names('internal cleanup', 'Intern')).toBe(false);
+		expect(names('macme-baustelle', 'Acme-Bau')).toBe(false);
+	});
+});
+
+describe('topicFor', () => {
+	it('shouldTakeTheTopicNamedMost_whenTitlesNameTopics', () => {
+		expect(
+			topicFor(['a for kunde a', 'b for Kunde B', 'more kunde-b'], ['Intern', 'Kunde A', 'Kunde B'])
+		).toBe('Kunde B');
+	});
+
+	it('shouldTakeTheMostUsedTopic_whenTitlesNameNone', () => {
+		expect(topicFor(['tidy up'], ['Intern', 'Kunde A'])).toBe('Intern');
+		expect(topicFor(['tidy up'], [])).toBeNull();
 	});
 });
 
@@ -86,17 +120,28 @@ describe('suggestEntries', () => {
 		]);
 	});
 
-	it('shouldTakeTheTopicMostActivityHas_whenBlockMixesProjects', () => {
+	it('shouldTakeTheClientsTopicFromTitles_whenTheyNameOne', () => {
+		const topics = [
+			{ clientId: 1, topic: 'Intern' },
+			{ clientId: 1, topic: 'Kunde A' },
+			{ clientId: 2, topic: 'App' }
+		];
 		const { suggestions } = suggestEntries(
 			[
-				at('08:00', 'acme/deploy/site-one', 'a'),
-				at('08:10', 'acme/deploy/site-one', 'b'),
-				at('08:20', 'acme/api', 'c')
+				at('08:00', 'acme/deploy/site-one', 'fix: cleanup'),
+				at('08:10', 'acme/deploy/site-one', 'feat: report for Kunde A'),
+				at('12:00', 'acme/deploy/site-one', 'fix: more cleanup'),
+				at('12:00', 'other-org/app', 'fix: kunde a is not a topic here')
 			],
-			rules
+			rules,
+			topics
 		);
 
-		expect(suggestions.map((s) => s.topic)).toEqual(['Site One']);
+		expect(suggestions.map((s) => [s.start, s.topic])).toEqual([
+			['07:30', 'Kunde A'],
+			['11:30', 'Intern'],
+			['11:30', 'App']
+		]);
 	});
 
 	it('shouldCountDependencyUpdates_whenReviewingBotMergeRequests', () => {
@@ -157,6 +202,6 @@ describe('suggestEntries', () => {
 		);
 
 		expect(result.unmatched).toEqual(['someone/dotfiles']);
-		expect(result.suggestions.map((s) => [s.clientId, s.topic])).toEqual([[2, 'App']]);
+		expect(result.suggestions.map((s) => s.clientId)).toEqual([2]);
 	});
 });

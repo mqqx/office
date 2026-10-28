@@ -8,11 +8,16 @@ export interface Activity {
 	title: string;
 }
 
-/** A client's claim on a project path, and the topic its hours get */
+/** A client's claim on a project path */
 export interface RepoRule {
 	clientId: number;
 	prefix: string;
-	topic: string | null;
+}
+
+/** A topic a client's entries had, listed most used first per client */
+export interface KnownTopic {
+	clientId: number;
+	topic: string;
 }
 
 export interface Suggestion {
@@ -35,17 +40,36 @@ export const TIMING = {
 	tail: 15
 };
 
-/** A client's rules, one per line: `group/project` or `group/project = Topic` */
+/** A client's rules, one path per line; anything after `=` is ignored */
 export function parseRepoRules(clientId: number, text: string): RepoRule[] {
 	return text
 		.split('\n')
-		.map((line) => line.split('='))
-		.map(([prefix, topic]) => ({
-			clientId,
-			prefix: prefix.trim().replace(/\/+$/, ''),
-			topic: topic?.trim() || null
-		}))
+		.map((line) => ({ clientId, prefix: line.split('=')[0].trim().replace(/\/+$/, '') }))
 		.filter((rule) => rule.prefix);
+}
+
+/** Whether a text names a topic as words of its own: Acme-Bau in "acme bau", not Intern in "internal" */
+export function names(text: string, topic: string): boolean {
+	const words = topic.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+	if (!words.length) return false;
+	// Words are letters and digits only, so they need no escaping
+	return new RegExp(`(?<![\\p{L}\\p{N}])${words.join('[\\s_-]*')}(?![\\p{L}\\p{N}])`, 'iu').test(
+		text
+	);
+}
+
+/**
+ * The topic of a block: the known topic its titles name most often, else the client's most
+ * used one, to change where it's wrong
+ */
+export function topicFor(titles: string[], known: string[]): string | null {
+	let best: string | null = null;
+	let most = 0;
+	for (const topic of known) {
+		const count = titles.filter((t) => names(t, topic)).length;
+		if (count > most) [best, most] = [topic, count];
+	}
+	return best ?? known[0] ?? null;
 }
 
 /** The most specific rule for a project: a rule covers its path and everything below it */
@@ -139,12 +163,13 @@ const clock = (m: number) =>
 /**
  * Blocks of work drafted from a day's activity: per client, each activity reaches a bit
  * before and after itself on quarter hours, and activity whose reach touches makes one
- * block, so blocks are only apart where a break shows. The topic is the one most of the
- * block's activity has.
+ * block, so blocks are only apart where a break shows. The topic comes from the titles
+ * ({@link topicFor}).
  */
 export function suggestEntries(
 	activities: Activity[],
 	rules: RepoRule[],
+	topics: KnownTopic[] = [],
 	timing = TIMING
 ): { suggestions: Suggestion[]; unmatched: string[] } {
 	const unmatched = new Set<string>();
@@ -170,17 +195,18 @@ export function suggestEntries(
 		for (const block of blocks) {
 			const start = from(block[0]);
 			const end = to(block.at(-1)!);
-			const topics = new Map<string | null, number>();
-			for (const { rule } of block) topics.set(rule.topic, (topics.get(rule.topic) ?? 0) + 1);
-			const topic = [...topics].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+			const titles = block.map((b) => b.activity.title);
 			suggestions.push({
 				key: `${clientId}@${clock(start)}`,
 				clientId,
-				topic,
+				topic: topicFor(
+					titles,
+					topics.filter((t) => t.clientId === clientId).map((t) => t.topic)
+				),
 				start: clock(start),
 				end: clock(end),
 				hours: (end - start) / 60,
-				description: describe(block.map((b) => b.activity.title)),
+				description: describe(titles),
 				sources: block.map(
 					({ activity: a }) => `${a.at} ${a.project.split('/').at(-1)}: ${a.title}`
 				)

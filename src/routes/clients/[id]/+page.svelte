@@ -55,9 +55,10 @@
 
 	<h2>GitLab-Projekte</h2>
 	<label class="address">
-		Pfade, deren Aktivität als Zeitvorschlag für diesen Kunden erscheint, einer pro Zeile; mit
-		<code>= Thema</code> bekommen ihre Stunden dieses Thema. Ein Pfad gilt auch für alles darunter.
-		<textarea name="repos" rows="3" placeholder={'gruppe\ngruppe/projekt = Thema'}
+		Pfade, deren Aktivität als Zeitvorschlag für diesen Kunden erscheint, einer pro Zeile; ein Pfad
+		gilt auch für alles darunter. Das Thema kommt aus den Titeln, wenn sie eines der Themen des
+		Kunden nennen, sonst ist es sein meistgenutztes.
+		<textarea name="repos" rows="3" placeholder={'gruppe\nandere-gruppe/projekt'}
 			>{client?.repos ?? ''}</textarea
 		>
 	</label>
