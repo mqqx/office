@@ -53,6 +53,15 @@
 	<BankChoice banks={data.banks} selection={client?.banks ?? null} />
 	<p class="muted hint">Vorauswahl für neue Rechnungen; pro Rechnung lässt sie sich noch ändern.</p>
 
+	<h2>GitLab-Projekte</h2>
+	<label class="address">
+		Pfade, deren Aktivität als Zeitvorschlag für diesen Kunden erscheint, einer pro Zeile; mit
+		<code>= Thema</code> bekommen ihre Stunden dieses Thema. Ein Pfad gilt auch für alles darunter.
+		<textarea name="repos" rows="3" placeholder={'gruppe\ngruppe/projekt = Thema'}
+			>{client?.repos ?? ''}</textarea
+		>
+	</label>
+
 	{#if client}
 		<label class="inline archive">
 			<input type="checkbox" name="archived" checked={client.archived} /> Archiviert (nicht mehr in Auswahllisten)

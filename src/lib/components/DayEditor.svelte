@@ -7,6 +7,7 @@
 	import { dayWarnings } from '#lib/worktime.ts';
 	import type { Client } from '#lib/server/clients.ts';
 	import type { TimeEntry } from '#lib/server/time.ts';
+	import type { Suggestion } from '#lib/suggest.ts';
 
 	interface Fields {
 		clientId: string;
@@ -29,6 +30,8 @@
 		submitted: Fields[] | null;
 		problem: string | null;
 		saved: boolean;
+		/** Whether a GitLab token is set up, so the day's activity can be drafted into rows */
+		canSuggest: boolean;
 	}
 
 	let {
@@ -42,7 +45,8 @@
 		defaultClientId,
 		submitted,
 		problem,
-		saved
+		saved,
+		canSuggest
 	}: Props = $props();
 
 	let nextId = 0;
@@ -108,6 +112,59 @@
 		]);
 	}
 
+	let suggested = $state<Suggestion[] | null>(null);
+	let unmatched = $state<string[]>([]);
+	let activities = $state(0);
+	let suggesting = $state(false);
+	let suggestProblem = $state<string | null>(null);
+	const clientName = (id: number) => clients.find((c) => c.id === id)?.name ?? '?';
+
+	async function loadSuggestions() {
+		suggesting = true;
+		suggestProblem = null;
+		try {
+			const res = await fetch(`/time/suggestions?day=${day}`, {
+				headers: { accept: 'application/json' }
+			});
+			const body = await res.json().catch(() => null);
+			if (!res.ok)
+				throw new Error(body?.message ?? `GitLab-Abgleich fehlgeschlagen (${res.status})`);
+			({ suggestions: suggested, unmatched, activities } = body);
+		} catch (e) {
+			suggestProblem = e instanceof Error ? e.message : String(e);
+		} finally {
+			suggesting = false;
+		}
+	}
+
+	/** A suggestion becomes an ordinary row, placed by its start among the rows with times */
+	function accept(s: Suggestion) {
+		const at = rows.findIndex((r) => {
+			const start = parseDuration(r.time)?.start;
+			return isBlank(r) || (!!start && start > s.start);
+		});
+		rows.splice(
+			at === -1 ? rows.length : at,
+			0,
+			row({
+				clientId: String(s.clientId),
+				topic: s.topic ?? '',
+				time: `${s.start}–${s.end}`,
+				description: s.description
+			})
+		);
+		suggested = suggested?.filter((x) => x.key !== s.key) ?? null;
+	}
+
+	async function dismiss(s: Suggestion) {
+		suggested = suggested?.filter((x) => x.key !== s.key) ?? null;
+		await fetch('/time/suggestions', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ day, key: s.key })
+		});
+	}
+
 	/** Lines copied from a spreadsheet become rows, starting at the one pasted into */
 	function paste(event: ClipboardEvent, i: number) {
 		const text = event.clipboardData?.getData('text/plain') ?? '';
@@ -154,7 +211,49 @@
 				{formatDay(copyFrom[0].day)} übernehmen
 			</button>
 		{/if}
+		{#if canSuggest}
+			<button type="button" class="secondary" disabled={suggesting} onclick={loadSuggestions}>
+				{suggesting ? 'GitLab wird abgefragt …' : 'GitLab abgleichen'}
+			</button>
+		{/if}
 	</div>
+
+	{#if suggestProblem}<p class="error">{suggestProblem}</p>{/if}
+	{#if suggested}
+		<div class="suggestions">
+			{#each suggested as s (s.key)}
+				<div class="suggestion">
+					<span class="num">{s.start}–{s.end}</span>
+					<span>{clientName(s.clientId)}{s.topic ? ` · ${s.topic}` : ''}</span>
+					<details>
+						<summary>{s.description || 'Ohne Titel'}</summary>
+						<ul>
+							{#each s.sources as line, i (i)}<li>{line}</li>{/each}
+						</ul>
+					</details>
+					<span class="tools">
+						<button type="button" class="small" onclick={() => accept(s)}>Übernehmen</button>
+						<button type="button" class="secondary small" onclick={() => dismiss(s)}>
+							Verwerfen
+						</button>
+					</span>
+				</div>
+			{:else}
+				<p class="muted">Keine neuen Vorschläge aus {activities} GitLab-Aktivitäten.</p>
+			{/each}
+			{#if suggested.length > 1}
+				<button type="button" class="secondary small" onclick={() => suggested?.forEach(accept)}>
+					Alle übernehmen
+				</button>
+			{/if}
+			{#if unmatched.length}
+				<p class="muted hint">
+					Keinem Kunden zugeordnet: {unmatched.join(', ')}. Beim Kunden unter GitLab-Projekte
+					eintragen, um sie einzubeziehen.
+				</p>
+			{/if}
+		</div>
+	{/if}
 
 	{#each billed as entry (entry.id)}
 		<div class="row billed">
@@ -257,6 +356,32 @@
 </form>
 
 <style>
+	.suggestions {
+		margin-bottom: 0.75rem;
+		padding: 0.5rem 0.9rem;
+		border: 1px dashed var(--line);
+		border-radius: 8px;
+	}
+	.suggestion {
+		display: grid;
+		grid-template-columns: 7.5rem minmax(8rem, 1.2fr) minmax(12rem, 4fr) auto;
+		gap: 0.5rem;
+		align-items: start;
+		padding: 0.3rem 0;
+		color: var(--muted);
+	}
+	.suggestion summary {
+		cursor: pointer;
+		color: var(--text);
+	}
+	.suggestion ul {
+		margin: 0.25rem 0 0;
+		padding-left: 1.1rem;
+		font-size: 0.8rem;
+	}
+	.suggestions .hint {
+		margin: 0.4rem 0 0;
+	}
 	.warnings {
 		margin: 0.75rem 0 0;
 		padding: 0.5rem 0.9rem 0.5rem 1.9rem;

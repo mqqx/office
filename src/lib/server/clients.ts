@@ -16,12 +16,14 @@ export interface Client {
 	/** Bank accounts its invoices list by default */
 	banks: BankSelection;
 	archived: boolean;
+	/** Code-host projects whose activity is drafted into its entries, `path[ = topic]` per line */
+	repos: string;
 }
 
-export type ClientInput = Omit<Client, 'id' | 'archived'>;
+export type ClientInput = Omit<Client, 'id' | 'archived' | 'repos'> & { repos?: string };
 
 const COLUMNS = `id, number, name, address, vat_id AS vatId, hourly_rate AS hourlyRate, tax,
-	vat_rate AS vatRate, due_days AS dueDays, banks, archived`;
+	vat_rate AS vatRate, due_days AS dueDays, banks, archived, repos`;
 
 const toClient = (row: Record<string, unknown>) =>
 	({
@@ -55,8 +57,8 @@ export function suggestClientNumber(db: Db): string {
 export function createClient(db: Db, input: ClientInput): number {
 	const { lastInsertRowid } = db
 		.prepare(
-			`INSERT INTO client (number, name, address, vat_id, hourly_rate, tax, vat_rate, due_days, banks)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+			`INSERT INTO client (number, name, address, vat_id, hourly_rate, tax, vat_rate, due_days, banks, repos)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 		)
 		.run(
 			input.number,
@@ -67,7 +69,8 @@ export function createClient(db: Db, input: ClientInput): number {
 			input.tax,
 			input.vatRate,
 			input.dueDays,
-			input.banks && JSON.stringify(input.banks)
+			input.banks && JSON.stringify(input.banks),
+			input.repos ?? ''
 		);
 	return Number(lastInsertRowid);
 }
@@ -75,7 +78,7 @@ export function createClient(db: Db, input: ClientInput): number {
 export function updateClient(db: Db, id: number, input: ClientInput & { archived: boolean }) {
 	db.prepare(
 		`UPDATE client SET number = ?, name = ?, address = ?, vat_id = ?, hourly_rate = ?, tax = ?,
-			vat_rate = ?, due_days = ?, banks = ?, archived = ? WHERE id = ?`
+			vat_rate = ?, due_days = ?, banks = ?, repos = ?, archived = ? WHERE id = ?`
 	).run(
 		input.number,
 		input.name,
@@ -86,6 +89,7 @@ export function updateClient(db: Db, id: number, input: ClientInput & { archived
 		input.vatRate,
 		input.dueDays,
 		input.banks && JSON.stringify(input.banks),
+		input.repos ?? '',
 		input.archived ? 1 : 0,
 		id
 	);

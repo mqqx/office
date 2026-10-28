@@ -44,7 +44,8 @@ export const actions: Actions = {
 			tax: isTax(tax) ? tax : 'reverse-charge',
 			vatRate: amount(form, 'vatRate') ?? 19,
 			dueDays: Number(text(form, 'dueDays')) || 14,
-			banks: selectionFromForm(form, getIssuer(db())?.bank ?? [])
+			banks: selectionFromForm(form, getIssuer(db())?.bank ?? []),
+			repos: text(form, 'repos')
 		};
 		if (input.banks?.length === 0)
 			return fail(400, { problem: 'Mindestens eine Bankverbindung auswählen.' });

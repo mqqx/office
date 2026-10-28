@@ -13,7 +13,9 @@ SvelteKit + SQLite (`node:sqlite`), hinter Cloudflare Access, gebaut wie `../tra
 - **Zeiten:** ein Tag als Liste von Zeilen (Kunde, Thema, Zeit, Tätigkeit). Zeit als `1,5`, `1:30`,
   `90m` oder Spanne `9–10:30`, auf Viertelstunden gerundet. Neue Zeilen übernehmen Kunde und Thema,
   Themen und Tätigkeiten werden aus früheren Einträgen vorgeschlagen, ein Vortag lässt sich
-  übernehmen, und aus einer Tabelle kopierte Zeilen werden beim Einfügen zu Einträgen.
+  übernehmen, und aus einer Tabelle kopierte Zeilen werden beim Einfügen zu Einträgen. Mit
+  `GITLAB_TOKEN` schlägt _GitLab abgleichen_ Zeilen aus der GitLab-Aktivität des Tages vor; welche
+  Projekte zu welchem Kunden gehören, steht beim Kunden.
   _Auswertung:_ Ø pro Tag und Woche, Stunden je Monat, KW, Kunde und Thema, Wert zum Stundensatz und
   Suche über alle Einträge mit Anteil an der Zeit
 - **Rechnungen:** Entwurf mit PDF-Vorschau → _Ausstellen_ (nächste Nummer, Inhalt und PDF werden

@@ -1,3 +1,4 @@
+import { GITLAB_TOKEN } from '$app/env/private';
 import { addMonths, monthOf, monthPeriod, today } from '#lib/days.ts';
 import { parseDuration } from '#lib/duration.ts';
 import { db } from '#lib/server/app.ts';
@@ -28,7 +29,8 @@ export const load: PageServerLoad = ({ url }) => {
 		entries: listTime(db(), from, to),
 		copyFrom: copyFrom ? listTime(db(), copyFrom, copyFrom) : [],
 		clients: listClients(db()),
-		suggestions: suggestions(db())
+		suggestions: suggestions(db()),
+		canSuggest: !!GITLAB_TOKEN
 	};
 };
 

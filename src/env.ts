@@ -23,6 +23,14 @@ export const variables = defineEnvVars({
 		description: 'Application Audience (AUD) tag of the Cloudflare Access application',
 		schema: optional
 	},
+	GITLAB_URL: {
+		description: 'GitLab instance whose activity is drafted into time entries',
+		schema: (value) => value || 'https://gitlab.com'
+	},
+	GITLAB_TOKEN: {
+		description: 'GitLab personal access token with read_api and read_user, for time suggestions',
+		schema: optional
+	},
 	DEV_USER: {
 		description: 'Email to act as when running `vite dev` without Cloudflare Access',
 		schema: optional

@@ -177,3 +177,13 @@ export function trackedYears(db: Db): string[] {
 			.all() as { year: string }[]
 	).map((r) => r.year);
 }
+
+/** Suggestions turned down for a day, by their key */
+export function dismissedSuggestions(db: Db, day: string): Set<string> {
+	const rows = db.prepare('SELECT key FROM dismissed_suggestion WHERE day = ?').all(day);
+	return new Set(rows.map((r) => r.key as string));
+}
+
+export function dismissSuggestion(db: Db, day: string, key: string) {
+	db.prepare('INSERT OR IGNORE INTO dismissed_suggestion (day, key) VALUES (?, ?)').run(day, key);
+}

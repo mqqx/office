@@ -113,6 +113,16 @@ const MIGRATIONS = [
 		created_at TEXT NOT NULL DEFAULT (datetime('now')),
 		CHECK (sent_on IS NOT NULL OR booked_on IS NOT NULL)
 	);
+	`,
+	// Which code-host projects belong to a client, one `path[ = topic]` per line, so its
+	// activity can be drafted into entries; and the drafts turned down, so they stay away
+	`
+	ALTER TABLE client ADD COLUMN repos TEXT NOT NULL DEFAULT '';
+	CREATE TABLE dismissed_suggestion (
+		day TEXT NOT NULL,
+		key TEXT NOT NULL,
+		PRIMARY KEY (day, key)
+	);
 	`
 ];
 

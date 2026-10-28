@@ -44,6 +44,7 @@
 			submitted={form?.day === data.day ? (form?.rows ?? null) : null}
 			problem={form?.day === data.day ? (form?.problem ?? null) : null}
 			saved={form?.day === data.day && !!form?.saved}
+			canSuggest={data.canSuggest}
 		/>
 	{/key}
 {:else}

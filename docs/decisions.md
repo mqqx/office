@@ -19,20 +19,21 @@ The code is generic and so is this file: no client names, no real figures.
 
 ## Index
 
-|             | Decision                                                                     | Superseded |
-| ----------- | ---------------------------------------------------------------------------- | ---------- |
-| [D1](#d1)   | Time is tracked in quarter hours                                             |            |
-| [D2](#d2)   | A row is a duration or a span; start and end are optional                    |            |
-| [D3](#d3)   | No break field: a break is the gap between rows                              |            |
-| [D4](#d4)   | One free-text topic per row, printed as "topic: activity"                    |            |
-| [D5](#d5)   | No AI or GitLab integration inside the app                                   |            |
-| [D6](#d6)   | Imported sheets keep every row, including ones their sums missed             |            |
-| [D7](#d7)   | Hours billed before the app are flagged, not given invoices                  |            |
-| [D8](#d8)   | A client's hourly rate changes from a date                                   |            |
-| [D9](#d9)   | Working-time limits warn, they don't block                                   |            |
-| [D10](#d10) | Overlapping times of one client can't be saved                               |            |
-| [D11](#d11) | The books combine bookings and app invoices, and show capped hours           |            |
-| [D12](#d12) | The month list reads a day in order of time, with client headings and breaks |            |
+|             | Decision                                                                     | Superseded  |
+| ----------- | ---------------------------------------------------------------------------- | ----------- |
+| [D1](#d1)   | Time is tracked in quarter hours                                             |             |
+| [D2](#d2)   | A row is a duration or a span; start and end are optional                    |             |
+| [D3](#d3)   | No break field: a break is the gap between rows                              |             |
+| [D4](#d4)   | One free-text topic per row, printed as "topic: activity"                    |             |
+| [D5](#d5)   | No AI or GitLab integration inside the app                                   | [D13](#d13) |
+| [D6](#d6)   | Imported sheets keep every row, including ones their sums missed             |             |
+| [D7](#d7)   | Hours billed before the app are flagged, not given invoices                  |             |
+| [D8](#d8)   | A client's hourly rate changes from a date                                   |             |
+| [D9](#d9)   | Working-time limits warn, they don't block                                   |             |
+| [D10](#d10) | Overlapping times of one client can't be saved                               |             |
+| [D11](#d11) | The books combine bookings and app invoices, and show capped hours           |             |
+| [D12](#d12) | The month list reads a day in order of time, with client headings and breaks |             |
+| [D13](#d13) | Entries are suggested from GitLab activity by fixed rules, without AI        |             |
 
 ---
 
@@ -67,6 +68,9 @@ spreadsheets wrote it by hand.
 Drafting entries from commits worked well as a supervised session, but inside the app it would need
 credentials for an LLM and the code host and could spend money unattended. It stays a script run by
 hand.
+
+_Superseded by [D13](#d13): without an LLM nothing can spend money, and a read-only token is a small
+risk for an app with a single user._
 
 ---
 
@@ -119,3 +123,18 @@ heading rather than a column: it repeats only when the client changes, so a day 
 between clients still reads top to bottom. Every gap of at least 15 minutes between spans shows as a
 break line, the same threshold the working-time warnings use ([D9](#d9)), so the breaks that
 [D3](#d3) leaves implicit become visible.
+
+## 2026-10-28 · Suggestions from GitLab
+
+### <a id="d13"></a>D13 — Entries are suggested from GitLab activity by fixed rules, without AI
+
+A button in the day editor fetches the day's GitLab events (pushes, merge requests opened, merged,
+approved or commented on) with a read-only token and drafts them into rows to accept, edit or
+dismiss; nothing is saved without the user. Each activity reaches 30 minutes before and 15 after
+itself, on quarter hours, and activity whose reach touches makes one block, since a push marks the
+end of a piece of work, not its start. Projects belong to a client by path prefix on the client
+page, optionally with a topic. Descriptions are the shortened titles, at most four, with dependency
+updates counted; they are a draft to rewrite, not a finished line. Dismissed suggestions are stored
+per day, and one that overlaps an entry of its client counts as logged. Events, not commits, are
+the source: one request per page covers every project and branch, at the cost of a push's time
+standing for its commits.
