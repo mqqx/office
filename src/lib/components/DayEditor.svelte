@@ -162,7 +162,7 @@
 <form
 	class="card editor"
 	method="POST"
-	action="?/saveDay"
+	action="?day={day}&/saveDay"
 	use:enhance={() =>
 		async ({ update }) =>
 			update({ reset: false })}
