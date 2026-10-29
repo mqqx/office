@@ -10,6 +10,7 @@ import {
 	issue,
 	MissingIssuer,
 	NotADraft,
+	timesheetPdfData,
 	updateDraft
 } from './invoices.ts';
 import { getNextNumber, saveIssuer, setNextNumber } from './settings.ts';
@@ -125,6 +126,41 @@ describe('issuing', () => {
 
 		expect(getInvoice(db, id)!.number).toBe('900001');
 		expect(listTime(db, '2026-10-01', '2026-10-31')[0].invoiceId).toBeNull();
+	});
+});
+
+describe('timesheet', () => {
+	it('shouldListExactlyTheBilledHours_whenHoursAreAddedAfterIssuing', async () => {
+		addTime(db, { clientId, day: '2026-10-02', hours: 4, description: 'API' });
+		const id = octoberDraft();
+		await issue(db, id, render);
+		addTime(db, { clientId, day: '2026-10-30', hours: 2, description: 'Late entry' });
+
+		const data = timesheetPdfData(db, getInvoice(db, id)!);
+
+		expect(data.kind).toBe('timesheet');
+		expect(data.invoice.number).toBe('900001');
+		expect(data.invoice.timesheet).toEqual([{ date: '2026-10-02', hours: 4, description: 'API' }]);
+	});
+
+	it('shouldListTheHours_whenTheInvoiceDoesNotAttachThem', () => {
+		addTime(db, { clientId, day: '2026-10-02', hours: 4, description: 'API' });
+		const id = octoberDraft();
+		updateDraft(db, id, { ...getInvoice(db, id)!, attachTimesheet: false });
+
+		const data = timesheetPdfData(db, getInvoice(db, id)!);
+
+		expect(data.invoice.draft).toBe(true);
+		expect(data.invoice.timesheet).toHaveLength(1);
+	});
+
+	it('shouldListNothing_whenCancelled', async () => {
+		addTime(db, { clientId, day: '2026-10-02', hours: 4, description: 'API' });
+		const id = octoberDraft();
+		await issue(db, id, render);
+		cancel(db, id);
+
+		expect(timesheetPdfData(db, getInvoice(db, id)!).invoice.timesheet).toBeUndefined();
 	});
 });
 

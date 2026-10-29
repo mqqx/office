@@ -267,6 +267,31 @@ export function draftPdfData(db: Db, invoice: Invoice) {
 }
 
 /**
+ * The hours a timesheet of this invoice lists: a draft's as they stand, an issued invoice's
+ * exactly those it billed, none once cancelled since its hours are free again.
+ */
+export function timesheetTime(db: Db, invoice: Invoice): TimeEntry[] {
+	if (invoice.status === 'cancelled') return [];
+	const time = invoiceTime(db, invoice);
+	return invoice.status === 'draft' ? time : time.filter((e) => e.invoiceId === invoice.id);
+}
+
+/** The invoice's timesheet as a document of its own, to send along with the invoice */
+export function timesheetPdfData(db: Db, invoice: Invoice) {
+	const issuer = getIssuer(db);
+	if (!issuer) throw new MissingIssuer();
+	const client = getClient(db, invoice.clientId)!;
+	const data = pdfData(
+		issuer,
+		client,
+		{ ...invoice, attachTimesheet: true },
+		timesheetTime(db, invoice),
+		invoice.status === 'draft' ? null : invoice.number
+	);
+	return { kind: 'timesheet', ...data };
+}
+
+/**
  * Turns a draft into an invoice: the next number, the PDF rendered once and kept, the data
  * behind it frozen, and the tracked hours marked as billed by it.
  */

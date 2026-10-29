@@ -49,6 +49,7 @@ The code is generic and so is this file: no client names, no real figures.
 | [D26](#d26) | The overview reads the books, month by month                                 |                                                                |
 | [D27](#d27) | The month's times read newest first, by calendar week                        |                                                                |
 | [D28](#d28) | The overview lists every earlier year's totals                               |                                                                |
+| [D29](#d29) | The timesheet downloads as a PDF of its own next to the invoice              |                                                                |
 
 ---
 
@@ -325,3 +326,16 @@ meant switching years on the accounting page one by one. Below the months, a tab
 earlier year in the books, newest first, with what it billed and received, counted like the months:
 billed by the year an invoice was sent, received by the year its money arrived. Each year links to
 its accounting page. The current year stays out of the table, the tiles above already show it.
+
+## 2026-10-29 · Invoices
+
+### <a id="d29"></a>D29 — The timesheet downloads as a PDF of its own next to the invoice
+
+The timesheet could only travel as the invoice's last page, but some clients want it as a separate
+document, e.g. to file it apart from the invoice. Every invoice that bills hours now offers the
+timesheet as a PDF of its own, set from the same Typst template as the attachment page, so both
+look alike, and whether the invoice attaches it doesn't matter. It is set fresh on each download
+rather than stored like the issued invoice: an issued invoice's timesheet lists exactly the hours
+it billed, which can no longer change, so it comes out the same every time, while hours tracked
+in the period after issuing stay out. A draft's shows the hours as they stand, marked as a draft;
+a cancelled invoice has none, since its hours are free again.

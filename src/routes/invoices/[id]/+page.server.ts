@@ -16,6 +16,7 @@ import {
 	markPaid,
 	MissingIssuer,
 	NotADraft,
+	timesheetTime,
 	updateDraft,
 	type DraftInput
 } from '#lib/server/invoices.ts';
@@ -31,6 +32,7 @@ export const load: PageServerLoad = ({ params }) => {
 		client: getClient(db(), invoice.clientId)!,
 		banks: getIssuer(db())?.bank ?? [],
 		time: invoice.status === 'draft' ? invoiceTime(db(), invoice) : [],
+		hasTimesheet: timesheetTime(db(), invoice).length > 0,
 		due: dueDate(invoice),
 		today: today(),
 		// Reloads the preview whenever the page data comes back after a change

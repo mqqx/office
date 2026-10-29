@@ -1,6 +1,7 @@
 // Einstieg für die App: bekommt Absender und Rechnung als JSON in sys.inputs.data
 // ({ "issuer": …, "invoice": … }, Tage als "YYYY-MM-DD") und schreibt das PDF nach stdout.
-#import "template.typ": invoice
+// Mit "kind": "timesheet" wird nur der Tätigkeitsnachweis gesetzt.
+#import "template.typ": invoice, timesheet
 
 #let day(s) = {
   let (y, m, d) = s.split("-").map(int)
@@ -13,4 +14,4 @@
 #let inv = if "period" in inv { inv + (period: (from: day(inv.period.from), to: day(inv.period.to))) } else { inv }
 #let inv = if "timesheet" in inv { inv + (timesheet: inv.timesheet.map(e => e + (date: day(e.date)))) } else { inv }
 
-#invoice(data.issuer, inv)
+#if data.at("kind", default: "invoice") == "timesheet" { timesheet(data.issuer, inv) } else { invoice(data.issuer, inv) }

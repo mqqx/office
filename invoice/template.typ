@@ -37,35 +37,11 @@
 
 #let label(body) = text(fill: muted, size: 8pt, tracking: 0.04em, upper(body))
 
-#let invoice(issuer, inv) = {
-  let currency = inv.at("currency", default: "€")
-  let tax-mode = inv.at("tax", default: "reverse-charge")
-  let vat-rate = inv.at("vat-rate", default: 19)
-  let timesheet = inv.at("timesheet", default: ())
-  let timesheet-hours = timesheet.map(e => e.hours).sum(default: 0)
+#let head(body, align: left) = table.cell(align: align, text(size: 8pt, weight: "semibold", fill: muted, upper(body)))
 
-  // Position ohne quantity übernimmt die Stunden aus dem Tätigkeitsnachweis.
-  let items = inv.items.map(item => {
-    let quantity = item.at("quantity", default: none)
-    if quantity == none {
-      assert(timesheet.len() > 0, message: "Position '" + item.description + "' hat keine quantity und es gibt keinen Tätigkeitsnachweis")
-      quantity = timesheet-hours
-    }
-    item + (quantity: quantity, total: calc.round(quantity * item.price, digits: 2))
-  })
-
-  let net = items.map(i => i.total).sum(default: 0)
-  let vat = if tax-mode == "vat" { calc.round(net * vat-rate / 100, digits: 2) } else { 0 }
-  let gross = net + vat
-
-  let period = inv.at("period", default: none)
-  let title = inv.at("title", default: if period != none {
-    "Rechnung " + months.at(period.from.month() - 1) + " " + str(period.from.year())
-  } else { "Rechnung" })
-  let due = inv.date + duration(days: inv.at("due-days", default: 14))
-  let reference = "Kundennummer " + inv.client.number + " – Rechnungsnummer " + inv.number
-
-  set document(title: title + " – " + inv.number, author: issuer.name)
+// Seite, Schrift und Fußzeile, gleich für Rechnung und eigenständigen Tätigkeitsnachweis
+#let layout(issuer, inv, title, body) = {
+  set document(title: title, author: issuer.name)
   set text(font: "Inter", size: 9.5pt, lang: "de", fill: rgb("#111827"))
   set par(leading: 0.65em)
 
@@ -95,6 +71,77 @@
       )
     },
   )
+
+  body
+}
+
+// Überschrift und Stundentabelle des Tätigkeitsnachweises
+#let timesheet-body(inv, heading) = {
+  let timesheet = inv.timesheet
+  let period = inv.at("period", default: none)
+  let hours = timesheet.map(e => e.hours).sum(default: 0)
+  text(size: 14pt, weight: "bold", heading)
+  linebreak()
+  text(fill: muted, (
+    inv.client.name,
+    ..if not inv.at("draft", default: false) { ("zu Rechnung " + inv.number,) },
+    ..if period != none { (date(period.from) + " – " + date(period.to),) },
+  ).join(" · "))
+  v(8pt)
+  table(
+    columns: (auto, 1fr, auto),
+    stroke: none,
+    inset: (x: 6pt, y: 6pt),
+    fill: (_, y) => if y > 0 and calc.even(y) { tint },
+    table.header(
+      table.hline(stroke: 0.75pt + rule),
+      head[Datum], head[Tätigkeit], head(align: right)[Stunden],
+      table.hline(stroke: 0.75pt + rule),
+    ),
+    ..timesheet.map(e => (date(e.date), e.description, table.cell(align: right, num(e.hours)))).flatten(),
+    table.hline(stroke: 0.75pt + rule),
+    [], text(weight: "bold", "Summe"), table.cell(align: right, text(weight: "bold", num(hours))),
+  )
+}
+
+// Der Tätigkeitsnachweis als eigenes Dokument, zum Versand neben der Rechnung
+#let timesheet(issuer, inv) = {
+  let period = inv.at("period", default: none)
+  let title = "Tätigkeitsnachweis" + if period != none {
+    " " + months.at(period.from.month() - 1) + " " + str(period.from.year())
+  }
+  layout(issuer, inv, title + " – " + inv.number, timesheet-body(inv, title))
+}
+
+#let invoice(issuer, inv) = {
+  let currency = inv.at("currency", default: "€")
+  let tax-mode = inv.at("tax", default: "reverse-charge")
+  let vat-rate = inv.at("vat-rate", default: 19)
+  let timesheet = inv.at("timesheet", default: ())
+  let timesheet-hours = timesheet.map(e => e.hours).sum(default: 0)
+
+  // Position ohne quantity übernimmt die Stunden aus dem Tätigkeitsnachweis.
+  let items = inv.items.map(item => {
+    let quantity = item.at("quantity", default: none)
+    if quantity == none {
+      assert(timesheet.len() > 0, message: "Position '" + item.description + "' hat keine quantity und es gibt keinen Tätigkeitsnachweis")
+      quantity = timesheet-hours
+    }
+    item + (quantity: quantity, total: calc.round(quantity * item.price, digits: 2))
+  })
+
+  let net = items.map(i => i.total).sum(default: 0)
+  let vat = if tax-mode == "vat" { calc.round(net * vat-rate / 100, digits: 2) } else { 0 }
+  let gross = net + vat
+
+  let period = inv.at("period", default: none)
+  let title = inv.at("title", default: if period != none {
+    "Rechnung " + months.at(period.from.month() - 1) + " " + str(period.from.year())
+  } else { "Rechnung" })
+  let due = inv.date + duration(days: inv.at("due-days", default: 14))
+  let reference = "Kundennummer " + inv.client.number + " – Rechnungsnummer " + inv.number
+
+  show: layout.with(issuer, inv, title + " – " + inv.number)
 
   // Kopf: Wortmarke links, Rechnungsdaten rechts
   grid(
@@ -146,7 +193,6 @@
   v(6pt)
 
   // Positionen
-  let head(body, align: left) = table.cell(align: align, text(size: 8pt, weight: "semibold", fill: muted, upper(body)))
   table(
     columns: (auto, 1fr, auto, auto, auto),
     stroke: none,
@@ -233,23 +279,6 @@
   // Anlage: Tätigkeitsnachweis
   if timesheet.len() > 0 {
     pagebreak()
-    text(size: 14pt, weight: "bold", "Anlage: Tätigkeitsnachweis")
-    linebreak()
-    text(fill: muted, "zu Rechnung " + inv.number + (if period != none { " · " + date(period.from) + " – " + date(period.to) }))
-    v(8pt)
-    table(
-      columns: (auto, 1fr, auto),
-      stroke: none,
-      inset: (x: 6pt, y: 6pt),
-      fill: (_, y) => if y > 0 and calc.even(y) { tint },
-      table.header(
-        table.hline(stroke: 0.75pt + rule),
-        head[Datum], head[Tätigkeit], head(align: right)[Stunden],
-        table.hline(stroke: 0.75pt + rule),
-      ),
-      ..timesheet.map(e => (date(e.date), e.description, table.cell(align: right, num(e.hours)))).flatten(),
-      table.hline(stroke: 0.75pt + rule),
-      [], text(weight: "bold", "Summe"), table.cell(align: right, text(weight: "bold", num(timesheet-hours))),
-    )
+    timesheet-body(inv, "Anlage: Tätigkeitsnachweis")
   }
 }

@@ -376,7 +376,8 @@
 					{#if data.time.length}
 						<h2>Erfasste Stunden im Zeitraum</h2>
 						<p class="muted small">
-							{formatHours(hours)} Std. in {data.time.length} Einträgen.
+							{formatHours(hours)} Std. in {data.time.length} Einträgen ·
+							<a href="/invoices/{invoice.id}/timesheet" target="_blank">Stundennachweis ansehen</a>
 						</p>
 					{/if}
 
@@ -435,6 +436,11 @@
 
 				<div class="actions">
 					<a class="button" href="/invoices/{invoice.id}/pdf?download">PDF herunterladen</a>
+					{#if data.hasTimesheet}
+						<a class="button secondary" href="/invoices/{invoice.id}/timesheet?download"
+							>Stundennachweis herunterladen</a
+						>
+					{/if}
 					{#if invoice.status === 'issued'}
 						<form method="POST" action="?/paid" class="paid" use:enhance>
 							<input type="date" name="paidOn" value={data.today} aria-label="Bezahlt am" />
