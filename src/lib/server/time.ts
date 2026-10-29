@@ -35,6 +35,13 @@ const SELECT = `SELECT t.id, t.client_id AS clientId, c.name AS clientName, t.da
 	i.number AS invoiceNumber, t.billed_outside AS billedOutside
 	FROM time_entry t JOIN client c ON c.id = t.client_id LEFT JOIN invoice i ON i.id = t.invoice_id`;
 
+/** A time entry's hourly rate on its day (D8), for queries over `time_entry t JOIN client c` */
+const RATE = `coalesce(
+	(SELECT r.rate_before FROM client_rate r WHERE r.client_id = t.client_id
+	 AND r.changed_on > t.day ORDER BY r.changed_on LIMIT 1),
+	c.hourly_rate
+)`;
+
 const entry = (row: Record<string, unknown>) =>
 	({ ...row, billedOutside: row.billedOutside === 1 }) as unknown as TimeEntry;
 
@@ -63,14 +70,18 @@ export function timeForInvoice(
 		.map(entry);
 }
 
-export function unbilledHours(db: Db): { clientId: number; clientName: string; hours: number }[] {
+/** Unbilled hours per client and what they are worth at the rate of their day; null without a rate */
+export function unbilledHours(
+	db: Db
+): { clientId: number; clientName: string; hours: number; value: number | null }[] {
 	return db
 		.prepare(
-			`SELECT t.client_id AS clientId, c.name AS clientName, sum(t.hours) AS hours
+			`SELECT t.client_id AS clientId, c.name AS clientName, sum(t.hours) AS hours,
+				round(sum(t.hours * ${RATE}), 2) AS value
 			 FROM time_entry t JOIN client c ON c.id = t.client_id
 			 WHERE t.invoice_id IS NULL AND t.billed_outside = 0 GROUP BY t.client_id ORDER BY c.name`
 		)
-		.all() as { clientId: number; clientName: string; hours: number }[];
+		.all() as { clientId: number; clientName: string; hours: number; value: number | null }[];
 }
 
 export function addTime(db: Db, entry: TimeInput) {
@@ -170,11 +181,7 @@ export function statEntries(
 	return db
 		.prepare(
 			`SELECT t.day, t.hours, t.client_id AS clientId, c.name AS clientName, t.topic,
-				t.description, coalesce(
-					(SELECT r.rate_before FROM client_rate r WHERE r.client_id = t.client_id
-					 AND r.changed_on > t.day ORDER BY r.changed_on LIMIT 1),
-					c.hourly_rate
-				) AS rate
+				t.description, ${RATE} AS rate
 			 FROM time_entry t JOIN client c ON c.id = t.client_id
 			 WHERE t.day BETWEEN ? AND ? AND (? IS NULL OR t.client_id = ?) ORDER BY t.day, t.id`
 		)

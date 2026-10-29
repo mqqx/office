@@ -1,4 +1,5 @@
-import { today } from '#lib/days.ts';
+import { monthOf, today } from '#lib/days.ts';
+import { ledger, months } from '#lib/server/accounting.ts';
 import { db } from '#lib/server/app.ts';
 import { dueDate, listInvoices } from '#lib/server/invoices.ts';
 import { unbilledHours } from '#lib/server/time.ts';
@@ -6,10 +7,10 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = () => {
 	const invoices = listInvoices(db());
+	const rows = ledger(db());
 	const year = today().slice(0, 4);
-	const billed = invoices.filter(
-		(i) => (i.status === 'issued' || i.status === 'paid') && i.date.startsWith(year)
-	);
+	// The books count invoices sent before the app as well as its own (D11)
+	const byMonth = months(rows, year, monthOf(today()));
 	return {
 		today: today(),
 		year,
@@ -17,9 +18,11 @@ export const load: PageServerLoad = () => {
 			.filter((i) => i.status === 'issued')
 			.map((i) => ({ ...i, due: dueDate(i) }))
 			.sort((a, b) => a.due.localeCompare(b.due)),
+		openBookings: rows.filter((r) => r.source === 'booking' && r.kind === 'income' && !r.bookedOn),
 		drafts: invoices.filter((i) => i.status === 'draft'),
 		unbilled: unbilledHours(db()),
-		billedNet: billed.reduce((sum, i) => sum + i.net, 0),
-		paidGross: billed.filter((i) => i.status === 'paid').reduce((sum, i) => sum + i.gross, 0)
+		months: byMonth,
+		billed: byMonth.reduce((sum, m) => sum + m.billed, 0),
+		received: byMonth.reduce((sum, m) => sum + m.received, 0)
 	};
 };

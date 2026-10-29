@@ -234,6 +234,14 @@ describe('billed outside the app', () => {
 		expect(unbilledHours(db)[0].hours).toBe(2);
 	});
 
+	it('shouldValueUnbilledHoursAtTheRateOfTheirDay_whenTheRateChanged', () => {
+		addTime(db, { clientId, day: '2026-09-30', hours: 2, description: 'Alt' });
+		addTime(db, { clientId, day: '2026-10-01', hours: 1, description: 'Neu' });
+		db.prepare('INSERT INTO client_rate VALUES (?, ?, ?)').run(clientId, '2026-10-01', 50);
+
+		expect(unbilledHours(db)[0]).toMatchObject({ hours: 3, value: 2 * 50 + 60 });
+	});
+
 	it('shouldKeepMarkedEntries_whenDayIsSaved', () => {
 		addTime(db, { clientId, day: '2026-09-30', hours: 3, description: 'Sept' });
 		markBilledOutside(db, clientId, '2026-09-30');

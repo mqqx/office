@@ -141,3 +141,26 @@ export function years(rows: LedgerRow[]) {
 	}
 	return [...byYear.values()].sort((a, b) => b.year.localeCompare(a.year));
 }
+
+/**
+ * What a year billed and received month by month, up to `through` (YYYY-MM): an invoice is
+ * billed in the month it was sent and received in the month its money arrived.
+ */
+export function months(rows: LedgerRow[], year: string, through: string) {
+	const income = rows.filter((r) => r.kind === 'income');
+	const result = [];
+	for (let m = 1; m <= 12; m++) {
+		const month = `${year}-${String(m).padStart(2, '0')}`;
+		if (month > through) break;
+		result.push({
+			month,
+			billed: income
+				.filter((r) => r.sentOn?.startsWith(month))
+				.reduce((sum, r) => sum + r.amount, 0),
+			received: income
+				.filter((r) => r.bookedOn?.startsWith(month))
+				.reduce((sum, r) => sum + r.amount, 0)
+		});
+	}
+	return result;
+}

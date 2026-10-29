@@ -44,6 +44,9 @@ The code is generic and so is this file: no client names, no real figures.
 | [D21](#d21) | A time can take priority, and what it overlaps gives way                     |                                                                |
 | [D22](#d22) | A paste is sorted in at once and its rows stand out                          |                                                                |
 | [D23](#d23) | The day editor shows breaks between its times                                |                                                                |
+| [D24](#d24) | The month header shows the hours of each calendar week                       |                                                                |
+| [D25](#d25) | Each calendar week shows its workdays, Bavarian holidays striped             |                                                                |
+| [D26](#d26) | The overview reads the books, month by month                                 |                                                                |
 
 ---
 
@@ -283,3 +286,16 @@ and 24 and 31 December, which aren't holidays but aren't worked either. All of t
 same, but a week with a Bavarian holiday gets a striped underline, since those don't hold
 everywhere; the tooltip names each day off. Augsburg's Friedensfest is left out, it holds in one
 city only.
+
+## 2026-10-29 · Overview
+
+### <a id="d26"></a>D26 — The overview reads the books, month by month
+
+The overview summed only the app's own invoices, so a year begun before the app looked nearly
+empty. It now reads the same books as the accounting page ([D11](#d11)): invoices sent before the
+app count too, and the open ones among them are listed beside the app's. Billed is the invoice's
+gross amount in the month it was sent, received the same amount in the month its money arrived,
+so a December invoice paid in January counts as received in January; the old "billed (net)" tile
+goes, since a booking only knows the amount that came in. A table lists both per month of the year
+up to the current one. Unbilled hours show what they are worth at the rate of their day
+([D8](#d8)), a dash when the client has no rate.
