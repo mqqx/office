@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matches, summarize, type StatEntry } from './stats.ts';
+import { matches, summarize, weekTotals, type StatEntry } from './stats.ts';
 
 const entry = (
 	day: string,
@@ -65,5 +65,23 @@ describe('matches', () => {
 		expect(matches(entries[0], 'intern RENOVATE')).toBe(true);
 		expect(matches(entries[0], 'intern cluster')).toBe(false);
 		expect(matches(entries[0], '  ')).toBe(false);
+	});
+});
+
+describe('weekTotals', () => {
+	it('shouldListEveryWeekOfTheMonth_whenSomeHaveNoHours', () => {
+		expect(weekTotals('2026-10', entries)).toEqual([
+			{ week: 40, hours: 0 },
+			{ week: 41, hours: 0 },
+			{ week: 42, hours: 0 },
+			{ week: 43, hours: 0 },
+			{ week: 44, hours: 7.5 }
+		]);
+	});
+
+	it('shouldStartWithLastYearsWeek_whenTheMonthBeginsInIt', () => {
+		const totals = weekTotals('2027-01', [{ day: '2027-01-02', hours: 3 }]);
+		expect(totals.map((t) => t.week)).toEqual([53, 1, 2, 3, 4]);
+		expect(totals[0]).toEqual({ week: 53, hours: 3 });
 	});
 });

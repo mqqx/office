@@ -1,4 +1,4 @@
-import { addDays, isoWeek, monthOf } from './days.ts';
+import { addDays, isoWeek, monthOf, monthPeriod } from './days.ts';
 import { cents } from './money.ts';
 
 /** One time entry as the statistics see it; `rate` is the client's hourly rate, if it has one */
@@ -115,4 +115,19 @@ export function summarize(entries: StatEntry[], query = '') {
 		).sort((a, b) => b.hours - a.hours),
 		hits: [...hits].reverse()
 	};
+}
+
+/** Hours per ISO week of a month, every week that touches it, counting only its own days */
+export function weekTotals(
+	month: string,
+	entries: { day: string; hours: number }[]
+): { week: number; hours: number }[] {
+	const { from, to } = monthPeriod(month);
+	const weeks = new Map<number, number>();
+	for (let day = from; day <= to; day = addDays(day, 1)) weeks.set(isoWeek(day).week, 0);
+	for (const e of entries) {
+		const { week } = isoWeek(e.day);
+		if (weeks.has(week)) weeks.set(week, weeks.get(week)! + e.hours);
+	}
+	return [...weeks].map(([week, hours]) => ({ week, hours }));
 }

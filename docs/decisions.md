@@ -266,3 +266,10 @@ The month list shows a break line for every gap of at least 15 minutes ([D12](#d
 didn't, so a gap was only visible by reading the times. The editor now shows the same line before
 a row whose start lies at least 15 minutes after every earlier block has ended, billed entries
 included, so a gap they fill shows no break. Both use one `formatBreak`.
+
+### <a id="d24"></a>D24 — The month header shows the hours of each calendar week
+
+How many hours a week had was only visible on the statistics page or by adding up days. The month
+header now lists every ISO week that touches the month with its hours, next to the month it
+belongs to, so it follows the arrows; it counts only the month's own days, so a week split
+between two months shows its part in each, and a week without hours shows a dash.

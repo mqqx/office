@@ -3,6 +3,7 @@
 	import TimeTabs from '#lib/components/TimeTabs.svelte';
 	import { formatDay, formatMonth, formatWeekday } from '#lib/days.ts';
 	import { formatBreak, formatTime } from '#lib/duration.ts';
+	import { weekTotals } from '#lib/stats.ts';
 	import { dayLines, dayWarnings } from '#lib/worktime.ts';
 	import type { TimeEntry } from '#lib/server/time.ts';
 	import type { PageProps } from './$types';
@@ -23,6 +24,7 @@
 		}
 		return [...sums].sort((a, b) => b[1] - a[1]);
 	});
+	const weeks = $derived(weekTotals(data.month, data.entries));
 </script>
 
 <div class="head">
@@ -55,6 +57,11 @@
 	<a class="button secondary" href="?month={data.previous}" aria-label="Vormonat">‹</a>
 	<h2>{formatMonth(data.month)}</h2>
 	<a class="button secondary" href="?month={data.next}" aria-label="Folgemonat">›</a>
+	<ul class="weeks" aria-label="Stunden je Kalenderwoche">
+		{#each weeks as { week, hours } (week)}
+			<li class:muted={!hours}>KW {week} <strong>{hours ? formatTime(hours) : '–'}</strong></li>
+		{/each}
+	</ul>
 </div>
 
 {#if data.entries.length}
@@ -145,6 +152,7 @@
 	.months {
 		display: flex;
 		align-items: center;
+		flex-wrap: wrap;
 		gap: 0.75rem;
 		margin: 1.75rem 0 0.6rem;
 	}
@@ -152,6 +160,24 @@
 		margin: 0;
 		min-width: 9rem;
 		text-align: center;
+	}
+	.weeks {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem 1.25rem;
+		margin: 0 0 0 auto;
+		padding: 0;
+		list-style: none;
+		font-size: 0.9rem;
+		color: var(--muted);
+	}
+	.weeks strong {
+		margin-left: 0.25rem;
+		color: var(--text);
+	}
+	.weeks .muted strong {
+		color: inherit;
+		font-weight: 400;
 	}
 	.day td {
 		background: var(--bg);
