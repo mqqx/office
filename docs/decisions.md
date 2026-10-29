@@ -50,7 +50,8 @@ The code is generic and so is this file: no client names, no real figures.
 | [D27](#d27) | The month's times read newest first, by calendar week                        |                                                                |
 | [D28](#d28) | The overview lists every earlier year's totals                               |                                                                |
 | [D29](#d29) | The timesheet downloads as a PDF of its own next to the invoice              |                                                                |
-| [D30](#d30) | The timesheet shows weekdays and week sums; times only per client            |                                                                |
+| [D30](#d30) | The timesheet shows weekdays and week sums; times only per client            | [D31](#d31), the date column                                   |
+| [D31](#d31) | Each day heads its entries, so the activity gets the full width              |                                                                |
 
 ---
 
@@ -353,3 +354,13 @@ does, and fixed working times on it look like an employee's record, which a free
 shouldn't suggest. A client that asks for them gets them by a setting on the client; rows tracked
 as a duration leave the time cell empty ([D2](#d2)). Both apply to the attached page as well, which
 is set from the same template ([D29](#d29)).
+
+_Superseded by [D31](#d31) for where the date goes; weekdays, week sums and times stand._
+
+### <a id="d31"></a>D31 — Each day heads its entries, so the activity gets the full width
+
+A date column ([D30](#d30)) took a fifth of the width on every row to show one value per day, so
+long activities wrapped over three or four lines. The day now stands on a row of its own above its
+entries, with its weekday, and the table keeps only time (where the client wants it), activity and
+hours. The day's row shows its hours in grey only when it has several entries; with one, the same
+number would stand twice.

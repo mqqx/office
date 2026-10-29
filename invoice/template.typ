@@ -78,8 +78,9 @@
 #let weekdays = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 #let short-date(d) = d.display("[day].[month].")
 
-// Überschrift und Stundentabelle des Tätigkeitsnachweises: Tage mit Wochentag, nach
-// Kalenderwoche gruppiert, jede Woche mit eigener Summe. Uhrzeiten nur, wenn Einträge sie haben.
+// Überschrift und Stundentabelle des Tätigkeitsnachweises: jeder Tag als Zeile mit Wochentag
+// über seinen Einträgen, damit die Tätigkeit die volle Breite hat; nach Kalenderwoche gruppiert,
+// jede Woche mit eigener Summe. Uhrzeiten nur, wenn Einträge sie haben.
 #let timesheet-body(inv, heading) = {
   let timesheet = inv.timesheet
   let period = inv.at("period", default: none)
@@ -107,13 +108,19 @@
     short-date(from) + "–" + short-date(to)
   }
 
-  let columns = if with-times { 4 } else { 3 }
+  let columns = if with-times { 3 } else { 2 }
   let rows = ()
   for week in weeks {
     let previous = none
     for e in week.entries {
-      // Das Datum nur in der ersten Zeile eines Tages
-      rows.push(if e.date != previous { weekdays.at(e.date.weekday() - 1) + " " + date(e.date) } else { [] })
+      if e.date != previous {
+        // Die Tagessumme nur bei mehreren Einträgen, sonst stünde dieselbe Zahl zweimal da
+        let day = week.entries.filter(x => x.date == e.date)
+        rows.push(table.hline(stroke: 0.5pt + rule))
+        rows.push(table.cell(colspan: columns - 1, inset: (top: 8pt, bottom: 3pt, x: 6pt),
+          text(weight: "semibold", weekdays.at(e.date.weekday() - 1) + " " + date(e.date))))
+        rows.push(table.cell(align: right, inset: (top: 8pt, bottom: 3pt, x: 6pt), if day.len() > 1 { text(fill: muted, num(day.map(x => x.hours).sum())) }))
+      }
       previous = e.date
       if with-times {
         rows.push(if "start" in e and "end" in e { e.start + "–" + e.end } else { [] })
@@ -122,6 +129,7 @@
       rows.push(table.cell(align: right, num(e.hours)))
     }
     let first = week.entries.first().date
+    rows.push(table.hline(stroke: 0.5pt + rule))
     rows.push(table.cell(
       colspan: columns - 1,
       fill: tint,
@@ -140,12 +148,12 @@
   ).join(" · "))
   v(8pt)
   table(
-    columns: if with-times { (auto, auto, 1fr, auto) } else { (auto, 1fr, auto) },
+    columns: if with-times { (auto, 1fr, auto) } else { (1fr, auto) },
     stroke: none,
     inset: (x: 6pt, y: 6pt),
     table.header(
       table.hline(stroke: 0.75pt + rule),
-      head[Datum], ..if with-times { (head[Zeit],) }, head[Tätigkeit], head(align: right)[Stunden],
+      ..if with-times { (head[Zeit],) }, head[Tätigkeit], head(align: right)[Stunden],
       table.hline(stroke: 0.75pt + rule),
     ),
     ..rows,
