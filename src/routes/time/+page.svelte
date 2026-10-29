@@ -1,7 +1,14 @@
 <script lang="ts">
 	import DayEditor from '#lib/components/DayEditor.svelte';
 	import TimeTabs from '#lib/components/TimeTabs.svelte';
-	import { formatDay, formatMonth, formatWeekday, isoWeek } from '#lib/days.ts';
+	import {
+		addDays,
+		formatDay,
+		formatMonth,
+		formatWeekday,
+		isoWeek,
+		monthPeriod
+	} from '#lib/days.ts';
 	import { formatBreak, formatTime } from '#lib/duration.ts';
 	import { weekTotals, type WeekTotal } from '#lib/stats.ts';
 	import { dayLines, dayWarnings } from '#lib/worktime.ts';
@@ -35,6 +42,14 @@
 				days: [...days].filter(([day]) => isoWeek(day).week === total.week).toReversed()
 			}))
 	);
+	const shortDay = (day: string) => `${day.slice(8)}.${day.slice(5, 7)}.`;
+	// Monday to Friday of the week, as far as they fall in the month
+	const workweek = (day: string) => {
+		const { from, to } = monthPeriod(data.month);
+		const { monday } = isoWeek(day);
+		const friday = addDays(monday, 4);
+		return `${shortDay(monday < from ? from : monday)}–${shortDay(friday > to ? to : friday)}`;
+	};
 	const workdaysTitle = ({ workdays, off }: WeekTotal) =>
 		[
 			`${workdays} ${workdays === 1 ? 'Arbeitstag' : 'Arbeitstage'}`,
@@ -100,9 +115,11 @@
 				<tr><th>Zeit</th><th>Thema</th><th>Tätigkeit</th><th class="num">Dauer</th><th></th></tr>
 			</thead>
 			<tbody>
-				{#each weekDays as { total, days: weekList } (total.week)}
+				{#each weekDays as { total, days: weekList }, i (total.week)}
+					{#if i}<tr class="gap"><td colspan="5"></td></tr>{/if}
 					<tr class="week" id="kw-{total.week}">
-						<td colspan="3">KW {total.week}</td>
+						<td colspan="3">KW {total.week}<span class="range">{workweek(weekList[0][0])}</span></td
+						>
 						<td class="num">
 							<strong>{formatTime(total.hours)}</strong>
 							{@render workdays(total)}
@@ -233,18 +250,33 @@
 		background: repeating-linear-gradient(-45deg, var(--muted) 0 1.5px, transparent 1.5px 3px)
 			bottom / 100% 3px no-repeat;
 	}
+	/* A solid band, so a new week stands out from the grey day rows at a glance */
 	.week td {
-		padding-top: 1.25rem;
-		border-bottom: 2px solid var(--line);
-		font-size: 0.9rem;
-		font-weight: 600;
-		color: var(--muted);
+		padding: 0.45rem 0.5rem;
+		border-bottom: none;
+		background: var(--accent);
+		color: var(--surface);
+		font-weight: 700;
 	}
-	.week strong {
-		color: var(--text);
+	.week .range,
+	.week .workdays {
+		opacity: 0.8;
 	}
-	.week:first-child td {
-		padding-top: 0.5rem;
+	.week .workdays.regional {
+		background-image: repeating-linear-gradient(
+			-45deg,
+			currentColor 0 1.5px,
+			transparent 1.5px 3px
+		);
+	}
+	.range {
+		margin-left: 0.6rem;
+		font-weight: 400;
+		font-size: 0.85rem;
+	}
+	.gap td {
+		padding: 0.6rem 0 0;
+		border-bottom: none;
 	}
 	.day td {
 		background: var(--bg);

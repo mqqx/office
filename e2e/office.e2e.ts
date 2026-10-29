@@ -152,7 +152,10 @@ test('lists the month newest first, by calendar week', async ({ page }) => {
 	await page.getByRole('button', { name: 'Tag speichern' }).click();
 	await expect(page.getByText('Gespeichert.')).toBeVisible();
 
-	await expect(page.locator('tr.week td:first-child')).toHaveText(['KW 3', 'KW 2']);
+	await expect(page.locator('tr.week td:first-child')).toHaveText([
+		'KW 312.01.–16.01.',
+		'KW 205.01.–09.01.'
+	]);
 	const days = page.locator('tr.day td:first-child a:first-child');
 	await expect
 		.poll(() => days.evaluateAll((all) => all.map((a) => a.getAttribute('href'))))

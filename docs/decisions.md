@@ -306,8 +306,10 @@ up to the current one. Unbilled hours show what they are worth at the rate of th
 
 The month list began with the 1st, so the days just booked were at the bottom, a long scroll
 below the editor. It now starts with the newest day, right under the editor, and groups the days
-under a row per calendar week with its hours and workdays ([D24](#d24), [D25](#d25)); a week
-without hours gets no row, and its chip in the month header links to its row. Within a day the
+under a row per calendar week with its Monday to Friday in the month, its hours and workdays
+([D24](#d24), [D25](#d25)); the row is a solid band in the accent colour, since a lighter rule was
+lost among the grey day rows. A week without hours gets no row, and its chip in the month header
+links to its row. Within a day the
 entries keep their time order, and the totals per client and for the month stay at the foot. Past
 weeks aren't folded away: before an invoice the whole month is read anyway, and one order for
 every month beats one that flips when the month changes.
