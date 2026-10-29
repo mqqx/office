@@ -8,6 +8,7 @@ import {
 	duplicate,
 	getInvoice,
 	issue,
+	listInvoices,
 	MissingIssuer,
 	NotADraft,
 	timesheetPdfData,
@@ -94,6 +95,14 @@ describe('issuing', () => {
 		const second = octoberDraft();
 
 		expect(getInvoice(db, second)!.gross).toBe(0);
+	});
+
+	it('shouldFollowTrackedHours_whenHoursAreBookedAfterTheDraftWasSaved', () => {
+		const id = octoberDraft();
+		addTime(db, { clientId, day: '2026-10-02', hours: 4, description: 'API' });
+
+		expect(getInvoice(db, id)!.net).toBe(240);
+		expect(listInvoices(db).find((i) => i.id === id)!.net).toBe(240);
 	});
 
 	it('shouldRefuseEdits_whenInvoiceIsIssued', async () => {

@@ -52,6 +52,7 @@ The code is generic and so is this file: no client names, no real figures.
 | [D29](#d29) | The timesheet downloads as a PDF of its own next to the invoice              |                                                                |
 | [D30](#d30) | The timesheet shows weekdays and week sums; times only per client            | [D31](#d31), the date column                                   |
 | [D31](#d31) | Each day heads its entries, so the activity gets the full width              |                                                                |
+| [D32](#d32) | A draft's amounts are worked out when read, not stored                       |                                                                |
 
 ---
 
@@ -364,3 +365,11 @@ long activities wrapped over three or four lines. The day now stands on a row of
 entries, with its weekday, and the table keeps only time (where the client wants it), activity and
 hours. The day's row shows its hours in grey only when it has several entries; with one, the same
 number would stand twice.
+
+### <a id="d32"></a>D32 — A draft's amounts are worked out when read, not stored
+
+A draft bills the hours tracked for its client in its period, and those change whenever a day is
+booked, a rate changes, hours are marked as billed outside the app or another invoice takes or frees
+them. Storing the draft's amounts on save left the overview, the invoice list and the check before
+issuing on a stale total. A draft now works out its net and gross each time it is read; only issuing
+writes them, and from then on the issued invoice keeps them.

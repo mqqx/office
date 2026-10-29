@@ -71,16 +71,27 @@ const toInvoice = (row: Record<string, unknown>) =>
 		items: JSON.parse(row.items as string)
 	}) as unknown as Invoice;
 
+/**
+ * A draft's amounts follow its tracked hours, which change without the draft being saved,
+ * so they are worked out whenever it is read. Issued invoices keep the amounts they were issued with.
+ */
+function withTotals(db: Db, invoice: Invoice): Invoice {
+	if (invoice.status !== 'draft') return invoice;
+	const hours = invoiceTime(db, invoice).reduce((sum, e) => sum + e.hours, 0);
+	const { net, gross } = totals(resolveItems(invoice.items, hours), invoice.tax, invoice.vatRate);
+	return { ...invoice, net, gross };
+}
+
 export function listInvoices(db: Db): Invoice[] {
 	return db
 		.prepare(`${SELECT} ORDER BY i.status = 'draft' DESC, i.date DESC, i.number DESC`)
 		.all()
-		.map(toInvoice);
+		.map((row) => withTotals(db, toInvoice(row)));
 }
 
 export function getInvoice(db: Db, id: number): Invoice | null {
 	const row = db.prepare(`${SELECT} WHERE i.id = ?`).get(id);
-	return row ? toInvoice(row) : null;
+	return row ? withTotals(db, toInvoice(row)) : null;
 }
 
 /** The hours an invoice bills: those tracked for its client in its period */
@@ -142,9 +153,7 @@ function insertDraft(db: Db, clientId: number, input: DraftInput): number {
 			input.banks && JSON.stringify(input.banks),
 			JSON.stringify(input.items)
 		);
-	const id = Number(lastInsertRowid);
-	refreshTotals(db, id);
-	return id;
+	return Number(lastInsertRowid);
 }
 
 export function updateDraft(db: Db, id: number, input: DraftInput) {
@@ -170,19 +179,6 @@ export function updateDraft(db: Db, id: number, input: DraftInput) {
 			id
 		);
 	if (!changes) throw new NotADraft();
-	refreshTotals(db, id);
-}
-
-/**
- * Keeps a draft's stored amounts in step with its tracked hours, so lists can show them
- * without working them out again. Issued invoices keep the amounts they were issued with.
- */
-export function refreshTotals(db: Db, id: number) {
-	const invoice = getInvoice(db, id);
-	if (!invoice || invoice.status !== 'draft') return;
-	const hours = invoiceTime(db, invoice).reduce((sum, e) => sum + e.hours, 0);
-	const { net, gross } = totals(resolveItems(invoice.items, hours), invoice.tax, invoice.vatRate);
-	db.prepare('UPDATE invoice SET net = ?, gross = ? WHERE id = ?').run(net, gross, id);
 }
 
 export function deleteDraft(db: Db, id: number) {
@@ -313,8 +309,7 @@ export async function issue(
 	const number = getNextNumber(db);
 	const data = pdfData(issuer, client, invoice, time, number);
 	const pdf = await render(data);
-	const hours = time.reduce((sum, e) => sum + e.hours, 0);
-	const { net, gross } = totals(resolveItems(invoice.items, hours), invoice.tax, invoice.vatRate);
+	const { net, gross } = invoice;
 
 	db.exec('BEGIN');
 	try {
