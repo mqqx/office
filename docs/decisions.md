@@ -50,6 +50,7 @@ The code is generic and so is this file: no client names, no real figures.
 | [D27](#d27) | The month's times read newest first, by calendar week                        |                                                                |
 | [D28](#d28) | The overview lists every earlier year's totals                               |                                                                |
 | [D29](#d29) | The timesheet downloads as a PDF of its own next to the invoice              |                                                                |
+| [D30](#d30) | The timesheet shows weekdays and week sums; times only per client            |                                                                |
 
 ---
 
@@ -339,3 +340,16 @@ rather than stored like the issued invoice: an issued invoice's timesheet lists 
 it billed, which can no longer change, so it comes out the same every time, while hours tracked
 in the period after issuing stay out. A draft's shows the hours as they stand, marked as a draft;
 a cancelled invoice has none, since its hours are free again.
+
+### <a id="d30"></a>D30 — The timesheet shows weekdays and week sums; times only per client
+
+Plain dates made a month's sheet hard to check, so every day now carries its weekday ("Mo
+05.10.2026"), the date shows only on a day's first row, and each calendar week ends with a band
+giving its number, its Monday to Friday within the period ([D27](#d27)) stretched to a worked
+weekend day, and its hours, above the grand total. Weeks are ISO weeks, so one crossing New Year
+stays one week. The sheet reads oldest first, unlike the time list: it is a document read from the
+1st on. Start and end stay off by default: the sheet proves the billed hours, which the duration
+does, and fixed working times on it look like an employee's record, which a freelancer's papers
+shouldn't suggest. A client that asks for them gets them by a setting on the client; rows tracked
+as a duration leave the time cell empty ([D2](#d2)). Both apply to the attached page as well, which
+is set from the same template ([D29](#d29)).

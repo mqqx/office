@@ -18,18 +18,25 @@ export interface Client {
 	archived: boolean;
 	/** Code-host projects whose activity is drafted into its entries, `path[ = topic]` per line */
 	repos: string;
+	/** Its timesheet lists each entry's start and end, where tracked */
+	timesheetTimes: boolean;
 }
 
-export type ClientInput = Omit<Client, 'id' | 'archived' | 'repos'> & { repos?: string };
+export type ClientInput = Omit<Client, 'id' | 'archived' | 'repos' | 'timesheetTimes'> & {
+	repos?: string;
+	timesheetTimes?: boolean;
+};
 
 const COLUMNS = `id, number, name, address, vat_id AS vatId, hourly_rate AS hourlyRate, tax,
-	vat_rate AS vatRate, due_days AS dueDays, banks, archived, repos`;
+	vat_rate AS vatRate, due_days AS dueDays, banks, archived, repos,
+	timesheet_times AS timesheetTimes`;
 
 const toClient = (row: Record<string, unknown>) =>
 	({
 		...row,
 		banks: row.banks ? JSON.parse(row.banks as string) : null,
-		archived: row.archived === 1
+		archived: row.archived === 1,
+		timesheetTimes: row.timesheetTimes === 1
 	}) as unknown as Client;
 
 export function listClients(db: Db, includeArchived = false): Client[] {
@@ -57,8 +64,9 @@ export function suggestClientNumber(db: Db): string {
 export function createClient(db: Db, input: ClientInput): number {
 	const { lastInsertRowid } = db
 		.prepare(
-			`INSERT INTO client (number, name, address, vat_id, hourly_rate, tax, vat_rate, due_days, banks, repos)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+			`INSERT INTO client (number, name, address, vat_id, hourly_rate, tax, vat_rate, due_days, banks,
+				repos, timesheet_times)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 		)
 		.run(
 			input.number,
@@ -70,7 +78,8 @@ export function createClient(db: Db, input: ClientInput): number {
 			input.vatRate,
 			input.dueDays,
 			input.banks && JSON.stringify(input.banks),
-			input.repos ?? ''
+			input.repos ?? '',
+			input.timesheetTimes ? 1 : 0
 		);
 	return Number(lastInsertRowid);
 }
@@ -78,7 +87,7 @@ export function createClient(db: Db, input: ClientInput): number {
 export function updateClient(db: Db, id: number, input: ClientInput & { archived: boolean }) {
 	db.prepare(
 		`UPDATE client SET number = ?, name = ?, address = ?, vat_id = ?, hourly_rate = ?, tax = ?,
-			vat_rate = ?, due_days = ?, banks = ?, repos = ?, archived = ? WHERE id = ?`
+			vat_rate = ?, due_days = ?, banks = ?, repos = ?, timesheet_times = ?, archived = ? WHERE id = ?`
 	).run(
 		input.number,
 		input.name,
@@ -90,6 +99,7 @@ export function updateClient(db: Db, id: number, input: ClientInput & { archived
 		input.dueDays,
 		input.banks && JSON.stringify(input.banks),
 		input.repos ?? '',
+		input.timesheetTimes ? 1 : 0,
 		input.archived ? 1 : 0,
 		id
 	);

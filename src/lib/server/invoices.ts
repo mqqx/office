@@ -248,11 +248,15 @@ export function pdfData(
 			),
 			timesheet:
 				invoice.attachTimesheet && time.length
-					? time.map((e) => ({
-							date: e.day,
-							hours: e.hours,
-							description: e.topic ? `${e.topic}: ${e.description}` : e.description
-						}))
+					? time.map((e) =>
+							compact({
+								date: e.day,
+								hours: e.hours,
+								description: e.topic ? `${e.topic}: ${e.description}` : e.description,
+								start: client.timesheetTimes ? e.start : null,
+								end: client.timesheetTimes ? e.end : null
+							})
+						)
 					: null
 		})
 	};

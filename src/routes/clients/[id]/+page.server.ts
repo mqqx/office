@@ -45,7 +45,8 @@ export const actions: Actions = {
 			vatRate: amount(form, 'vatRate') ?? 19,
 			dueDays: Number(text(form, 'dueDays')) || 14,
 			banks: selectionFromForm(form, getIssuer(db())?.bank ?? []),
-			repos: text(form, 'repos')
+			repos: text(form, 'repos'),
+			timesheetTimes: form.has('timesheetTimes')
 		};
 		if (input.banks?.length === 0)
 			return fail(400, { problem: 'Mindestens eine Bankverbindung auswählen.' });

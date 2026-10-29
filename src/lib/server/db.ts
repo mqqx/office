@@ -123,6 +123,10 @@ const MIGRATIONS = [
 		key TEXT NOT NULL,
 		PRIMARY KEY (day, key)
 	);
+	`,
+	// Whether a client's timesheet shows each entry's start and end, not only its hours
+	`
+	ALTER TABLE client ADD COLUMN timesheet_times INTEGER NOT NULL DEFAULT 0;
 	`
 ];
 

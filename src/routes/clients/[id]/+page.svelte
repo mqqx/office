@@ -52,6 +52,10 @@
 	</div>
 	<BankChoice banks={data.banks} selection={client?.banks ?? null} />
 	<p class="muted hint">Vorauswahl für neue Rechnungen; pro Rechnung lässt sie sich noch ändern.</p>
+	<label class="inline">
+		<input type="checkbox" name="timesheetTimes" checked={client?.timesheetTimes ?? false} />
+		Uhrzeiten im Tätigkeitsnachweis (Beginn und Ende, wo erfasst)
+	</label>
 
 	<h2>GitLab-Projekte</h2>
 	<label class="address">

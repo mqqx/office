@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { changeRate, createClient, getClient, listRateChanges } from './clients.ts';
+import { changeRate, createClient, getClient, listRateChanges, updateClient } from './clients.ts';
 import { openDb, type Db } from './db.ts';
 import {
 	cancel,
@@ -152,6 +152,41 @@ describe('timesheet', () => {
 
 		expect(data.invoice.draft).toBe(true);
 		expect(data.invoice.timesheet).toHaveLength(1);
+	});
+
+	it('shouldListStartAndEnd_whenTheClientWantsTimes', () => {
+		addTime(db, {
+			clientId,
+			day: '2026-10-02',
+			hours: 3,
+			description: 'API',
+			start: '09:00',
+			end: '12:00'
+		});
+		addTime(db, { clientId, day: '2026-10-02', hours: 1, description: 'Call' });
+		updateClient(db, clientId, { ...getClient(db, clientId)!, timesheetTimes: true });
+		const id = octoberDraft();
+
+		expect(timesheetPdfData(db, getInvoice(db, id)!).invoice.timesheet).toEqual([
+			{ date: '2026-10-02', hours: 3, description: 'API', start: '09:00', end: '12:00' },
+			{ date: '2026-10-02', hours: 1, description: 'Call' }
+		]);
+	});
+
+	it('shouldLeaveTimesOut_whenTheClientDoesNotWantThem', () => {
+		addTime(db, {
+			clientId,
+			day: '2026-10-02',
+			hours: 3,
+			description: 'API',
+			start: '09:00',
+			end: '12:00'
+		});
+		const id = octoberDraft();
+
+		expect(timesheetPdfData(db, getInvoice(db, id)!).invoice.timesheet).toEqual([
+			{ date: '2026-10-02', hours: 3, description: 'API' }
+		]);
 	});
 
 	it('shouldListNothing_whenCancelled', async () => {

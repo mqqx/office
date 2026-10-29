@@ -75,11 +75,62 @@
   body
 }
 
-// Überschrift und Stundentabelle des Tätigkeitsnachweises
+#let weekdays = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+#let short-date(d) = d.display("[day].[month].")
+
+// Überschrift und Stundentabelle des Tätigkeitsnachweises: Tage mit Wochentag, nach
+// Kalenderwoche gruppiert, jede Woche mit eigener Summe. Uhrzeiten nur, wenn Einträge sie haben.
 #let timesheet-body(inv, heading) = {
   let timesheet = inv.timesheet
   let period = inv.at("period", default: none)
   let hours = timesheet.map(e => e.hours).sum(default: 0)
+  let with-times = timesheet.any(e => "start" in e)
+  let week-of(d) = d.display("[year base:iso_week]-[week_number repr:iso]")
+
+  // Wochen in Reihenfolge, je mit ihren Einträgen
+  let weeks = ()
+  for e in timesheet {
+    if weeks.len() == 0 or weeks.last().key != week-of(e.date) {
+      weeks.push((key: week-of(e.date), entries: ()))
+    }
+    weeks.last().entries.push(e)
+  }
+
+  // Montag bis Freitag der Woche, auf den Zeitraum begrenzt und bis zu einem Wochenendtag verlängert
+  let span(entries) = {
+    let first = entries.first().date
+    let monday = first - duration(days: first.weekday() - 1)
+    let from = if period != none and period.from > monday { period.from } else { monday }
+    let to = monday + duration(days: 4)
+    if entries.last().date > to { to = entries.last().date }
+    if period != none and period.to < to { to = period.to }
+    short-date(from) + "–" + short-date(to)
+  }
+
+  let columns = if with-times { 4 } else { 3 }
+  let rows = ()
+  for week in weeks {
+    let previous = none
+    for e in week.entries {
+      // Das Datum nur in der ersten Zeile eines Tages
+      rows.push(if e.date != previous { weekdays.at(e.date.weekday() - 1) + " " + date(e.date) } else { [] })
+      previous = e.date
+      if with-times {
+        rows.push(if "start" in e and "end" in e { e.start + "–" + e.end } else { [] })
+      }
+      rows.push(e.description)
+      rows.push(table.cell(align: right, num(e.hours)))
+    }
+    let first = week.entries.first().date
+    rows.push(table.cell(
+      colspan: columns - 1,
+      fill: tint,
+      text(weight: "semibold", "KW " + first.display("[week_number repr:iso padding:none]"))
+        + text(fill: muted, "  ·  " + span(week.entries)),
+    ))
+    rows.push(table.cell(align: right, fill: tint, text(weight: "semibold", num(week.entries.map(e => e.hours).sum()))))
+  }
+
   text(size: 14pt, weight: "bold", heading)
   linebreak()
   text(fill: muted, (
@@ -89,18 +140,18 @@
   ).join(" · "))
   v(8pt)
   table(
-    columns: (auto, 1fr, auto),
+    columns: if with-times { (auto, auto, 1fr, auto) } else { (auto, 1fr, auto) },
     stroke: none,
     inset: (x: 6pt, y: 6pt),
-    fill: (_, y) => if y > 0 and calc.even(y) { tint },
     table.header(
       table.hline(stroke: 0.75pt + rule),
-      head[Datum], head[Tätigkeit], head(align: right)[Stunden],
+      head[Datum], ..if with-times { (head[Zeit],) }, head[Tätigkeit], head(align: right)[Stunden],
       table.hline(stroke: 0.75pt + rule),
     ),
-    ..timesheet.map(e => (date(e.date), e.description, table.cell(align: right, num(e.hours)))).flatten(),
+    ..rows,
     table.hline(stroke: 0.75pt + rule),
-    [], text(weight: "bold", "Summe"), table.cell(align: right, text(weight: "bold", num(hours))),
+    table.cell(colspan: columns - 1, text(weight: "bold", "Summe")),
+    table.cell(align: right, text(weight: "bold", num(hours))),
   )
 }
 
