@@ -299,3 +299,15 @@ so a December invoice paid in January counts as received in January; the old "bi
 goes, since a booking only knows the amount that came in. A table lists both per month of the year
 up to the current one. Unbilled hours show what they are worth at the rate of their day
 ([D8](#d8)), a dash when the client has no rate.
+
+## 2026-10-29 · Time list
+
+### <a id="d27"></a>D27 — The month's times read newest first, by calendar week
+
+The month list began with the 1st, so the days just booked were at the bottom, a long scroll
+below the editor. It now starts with the newest day, right under the editor, and groups the days
+under a row per calendar week with its hours and workdays ([D24](#d24), [D25](#d25)); a week
+without hours gets no row, and its chip in the month header links to its row. Within a day the
+entries keep their time order, and the totals per client and for the month stay at the foot. Past
+weeks aren't folded away: before an invoice the whole month is read anyway, and one order for
+every month beats one that flips when the month changes.

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import DayEditor from '#lib/components/DayEditor.svelte';
 	import TimeTabs from '#lib/components/TimeTabs.svelte';
-	import { formatDay, formatMonth, formatWeekday } from '#lib/days.ts';
+	import { formatDay, formatMonth, formatWeekday, isoWeek } from '#lib/days.ts';
 	import { formatBreak, formatTime } from '#lib/duration.ts';
 	import { weekTotals, type WeekTotal } from '#lib/stats.ts';
 	import { dayLines, dayWarnings } from '#lib/worktime.ts';
@@ -25,6 +25,16 @@
 		return [...sums].sort((a, b) => b[1] - a[1]);
 	});
 	const weeks = $derived(weekTotals(data.month, data.entries));
+	// Newest week and day first, so the latest days sit right under the editor; a day keeps its time order
+	const weekDays = $derived(
+		weeks
+			.filter((w) => w.hours)
+			.toReversed()
+			.map((total) => ({
+				total,
+				days: [...days].filter(([day]) => isoWeek(day).week === total.week).toReversed()
+			}))
+	);
 	const workdaysTitle = ({ workdays, off }: WeekTotal) =>
 		[
 			`${workdays} ${workdays === 1 ? 'Arbeitstag' : 'Arbeitstage'}`,
@@ -67,16 +77,21 @@
 	<ul class="weeks" aria-label="Stunden je Kalenderwoche">
 		{#each weeks as total (total.week)}
 			<li class:muted={!total.hours}>
-				KW {total.week} <strong>{total.hours ? formatTime(total.hours) : '–'}</strong>
-				<span
-					class="workdays"
-					class:regional={total.off.some((h) => h.regional)}
-					title={workdaysTitle(total)}>/{total.workdays}</span
-				>
+				{#if total.hours}<a href="#kw-{total.week}">KW {total.week}</a>{:else}KW {total.week}{/if}
+				<strong>{total.hours ? formatTime(total.hours) : '–'}</strong>
+				{@render workdays(total)}
 			</li>
 		{/each}
 	</ul>
 </div>
+
+{#snippet workdays(total: WeekTotal)}
+	<span
+		class="workdays"
+		class:regional={total.off.some((h) => h.regional)}
+		title={workdaysTitle(total)}>/{total.workdays}</span
+	>
+{/snippet}
 
 {#if data.entries.length}
 	<div class="card table-wrap">
@@ -85,52 +100,62 @@
 				<tr><th>Zeit</th><th>Thema</th><th>Tätigkeit</th><th class="num">Dauer</th><th></th></tr>
 			</thead>
 			<tbody>
-				{#each days as [day, list] (day)}
-					{@const warnings = dayWarnings(list)}
-					<tr class="day" class:current={day === data.day}>
-						<td colspan="3">
-							<a href="?day={day}">{formatWeekday(day)} {formatDay(day)}</a>
-							{#if day !== data.day && list.some((e) => !e.invoiceId && !e.billedOutside)}
-								<a class="edit" href="?day={day}">bearbeiten</a>
-							{/if}
-							{#if warnings.length}
-								<span class="warn">⚠ {warnings.join(' ')}</span>
-							{/if}
+				{#each weekDays as { total, days: weekList } (total.week)}
+					<tr class="week" id="kw-{total.week}">
+						<td colspan="3">KW {total.week}</td>
+						<td class="num">
+							<strong>{formatTime(total.hours)}</strong>
+							{@render workdays(total)}
 						</td>
-						<td class="num"><strong>{formatTime(sum(list))}</strong></td>
 						<td></td>
 					</tr>
-					{#each dayLines(list) as line (line.key)}
-						{#if line.kind === 'client'}
-							<tr class="client">
-								<td colspan="3">{line.clientName}</td>
-								<td class="num">{formatTime(line.hours)}</td>
-								<td></td>
-							</tr>
-						{:else if line.kind === 'break'}
-							<tr class="break">
-								<td colspan="5">
-									{formatBreak(line.minutes)}
-								</td>
-							</tr>
-						{:else}
-							{@const entry = line.entry}
-							<tr>
-								<td class="nowrap muted">{entry.start ? `${entry.start}–${entry.end}` : ''}</td>
-								<td class="nowrap muted">{entry.topic ?? ''}</td>
-								<td>{entry.description}</td>
-								<td class="num">{formatTime(entry.hours)}</td>
-								<td class="num">
-									{#if entry.invoiceId}
-										<a class="badge paid" href="/invoices/{entry.invoiceId}"
-											>{entry.invoiceNumber}</a
-										>
-									{:else if entry.billedOutside}
-										<span class="badge paid" title="Außerhalb der App abgerechnet">extern</span>
-									{/if}
-								</td>
-							</tr>
-						{/if}
+					{#each weekList as [day, list] (day)}
+						{@const warnings = dayWarnings(list)}
+						<tr class="day" class:current={day === data.day}>
+							<td colspan="3">
+								<a href="?day={day}">{formatWeekday(day)} {formatDay(day)}</a>
+								{#if day !== data.day && list.some((e) => !e.invoiceId && !e.billedOutside)}
+									<a class="edit" href="?day={day}">bearbeiten</a>
+								{/if}
+								{#if warnings.length}
+									<span class="warn">⚠ {warnings.join(' ')}</span>
+								{/if}
+							</td>
+							<td class="num"><strong>{formatTime(sum(list))}</strong></td>
+							<td></td>
+						</tr>
+						{#each dayLines(list) as line (line.key)}
+							{#if line.kind === 'client'}
+								<tr class="client">
+									<td colspan="3">{line.clientName}</td>
+									<td class="num">{formatTime(line.hours)}</td>
+									<td></td>
+								</tr>
+							{:else if line.kind === 'break'}
+								<tr class="break">
+									<td colspan="5">
+										{formatBreak(line.minutes)}
+									</td>
+								</tr>
+							{:else}
+								{@const entry = line.entry}
+								<tr>
+									<td class="nowrap muted">{entry.start ? `${entry.start}–${entry.end}` : ''}</td>
+									<td class="nowrap muted">{entry.topic ?? ''}</td>
+									<td>{entry.description}</td>
+									<td class="num">{formatTime(entry.hours)}</td>
+									<td class="num">
+										{#if entry.invoiceId}
+											<a class="badge paid" href="/invoices/{entry.invoiceId}"
+												>{entry.invoiceNumber}</a
+											>
+										{:else if entry.billedOutside}
+											<span class="badge paid" title="Außerhalb der App abgerechnet">extern</span>
+										{/if}
+									</td>
+								</tr>
+							{/if}
+						{/each}
 					{/each}
 				{/each}
 			</tbody>
@@ -185,6 +210,9 @@
 		font-size: 0.9rem;
 		color: var(--muted);
 	}
+	.weeks a {
+		color: inherit;
+	}
 	.weeks strong {
 		margin-left: 0.25rem;
 		color: var(--text);
@@ -204,6 +232,19 @@
 		padding-bottom: 2px;
 		background: repeating-linear-gradient(-45deg, var(--muted) 0 1.5px, transparent 1.5px 3px)
 			bottom / 100% 3px no-repeat;
+	}
+	.week td {
+		padding-top: 1.25rem;
+		border-bottom: 2px solid var(--line);
+		font-size: 0.9rem;
+		font-weight: 600;
+		color: var(--muted);
+	}
+	.week strong {
+		color: var(--text);
+	}
+	.week:first-child td {
+		padding-top: 0.5rem;
 	}
 	.day td {
 		background: var(--bg);

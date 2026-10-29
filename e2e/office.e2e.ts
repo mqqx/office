@@ -144,6 +144,21 @@ test('lets a time take priority, splitting what it overlaps', async ({ page }) =
 	await expect(page.getByText('Gespeichert.')).toBeVisible();
 });
 
+test('lists the month newest first, by calendar week', async ({ page }) => {
+	await page.goto('/time?day=2026-01-12');
+	const rows = page.locator('form.editor .row:not(.labels):not(.billed)');
+	await rows.nth(0).getByLabel('Zeit').fill('9-12');
+	await rows.nth(0).getByLabel('Tätigkeit').fill('Neue Woche');
+	await page.getByRole('button', { name: 'Tag speichern' }).click();
+	await expect(page.getByText('Gespeichert.')).toBeVisible();
+
+	await expect(page.locator('tr.week td:first-child')).toHaveText(['KW 3', 'KW 2']);
+	const days = page.locator('tr.day td:first-child a:first-child');
+	await expect
+		.poll(() => days.evaluateAll((all) => all.map((a) => a.getAttribute('href'))))
+		.toEqual(['?day=2026-01-12', '?day=2026-01-06', '?day=2026-01-05']);
+});
+
 test('previews a draft invoice as PDF', async ({ page }) => {
 	await page.goto('/invoices');
 	// The preview is a frame of the app's own PDF, with Svelte's inline onload (D19)
