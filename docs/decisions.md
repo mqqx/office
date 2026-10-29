@@ -273,3 +273,13 @@ How many hours a week had was only visible on the statistics page or by adding u
 header now lists every ISO week that touches the month with its hours, next to the month it
 belongs to, so it follows the arrows; it counts only the month's own days, so a week split
 between two months shows its part in each, and a week without hours shows a dash.
+
+### <a id="d25"></a>D25 — Each calendar week shows its workdays, Bavarian holidays striped
+
+Next to a week's hours ([D24](#d24)) stand its workdays in the month, `/4`: Monday to Friday
+without the days off, computed in the app (Easter by the Gregorian algorithm), no service to ask.
+Days off are the nationwide holidays, Bavaria's (6 January, Corpus Christi, 15 August, 1 November)
+and 24 and 31 December, which aren't holidays but aren't worked either. All of them count the
+same, but a week with a Bavarian holiday gets a striped underline, since those don't hold
+everywhere; the tooltip names each day off. Augsburg's Friedensfest is left out, it holds in one
+city only.

@@ -70,18 +70,35 @@ describe('matches', () => {
 
 describe('weekTotals', () => {
 	it('shouldListEveryWeekOfTheMonth_whenSomeHaveNoHours', () => {
-		expect(weekTotals('2026-10', entries)).toEqual([
-			{ week: 40, hours: 0 },
-			{ week: 41, hours: 0 },
-			{ week: 42, hours: 0 },
-			{ week: 43, hours: 0 },
-			{ week: 44, hours: 7.5 }
+		expect(weekTotals('2026-10', entries).map(({ week, hours }) => [week, hours])).toEqual([
+			[40, 0],
+			[41, 0],
+			[42, 0],
+			[43, 0],
+			[44, 7.5]
 		]);
+	});
+
+	it('shouldCountOnlyTheMonthsWeekdays_whenAWeekSpansTwoMonths', () => {
+		const [first, , , , last] = weekTotals('2026-10', entries);
+		// Thursday and Friday; 3 October falls on a Saturday, so it takes no workday
+		expect(first).toMatchObject({ week: 40, workdays: 2, off: [] });
+		expect(last).toMatchObject({ week: 44, workdays: 5 });
+	});
+
+	it('shouldLeaveOutDaysOff_whenTheyFallOnAWeekday', () => {
+		const [, , , christmas, newYearsEve] = weekTotals('2026-12', []);
+		expect(christmas.workdays).toBe(3);
+		expect(christmas.off.map((h) => h.name)).toEqual(['Heiligabend', '1. Weihnachtstag']);
+		expect(newYearsEve).toMatchObject({ week: 53, workdays: 3 });
 	});
 
 	it('shouldStartWithLastYearsWeek_whenTheMonthBeginsInIt', () => {
 		const totals = weekTotals('2027-01', [{ day: '2027-01-02', hours: 3 }]);
 		expect(totals.map((t) => t.week)).toEqual([53, 1, 2, 3, 4]);
-		expect(totals[0]).toEqual({ week: 53, hours: 3 });
+		expect(totals[0]).toMatchObject({ week: 53, hours: 3, workdays: 0 });
+		expect(totals[1].off).toEqual([
+			{ day: '2027-01-06', name: 'Heilige Drei Könige', regional: true }
+		]);
 	});
 });

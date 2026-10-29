@@ -1,4 +1,5 @@
-import { addDays, isoWeek, monthOf, monthPeriod } from './days.ts';
+import { addDays, isoWeek, monthOf, monthPeriod, parseDay } from './days.ts';
+import { holidays, type Holiday } from './holidays.ts';
 import { cents } from './money.ts';
 
 /** One time entry as the statistics see it; `rate` is the client's hourly rate, if it has one */
@@ -117,17 +118,32 @@ export function summarize(entries: StatEntry[], query = '') {
 	};
 }
 
-/** Hours per ISO week of a month, every week that touches it, counting only its own days */
-export function weekTotals(
-	month: string,
-	entries: { day: string; hours: number }[]
-): { week: number; hours: number }[] {
+export interface WeekTotal {
+	week: number;
+	hours: number;
+	/** Monday to Friday without the days off */
+	workdays: number;
+	/** The days off on a weekday, which the workdays leave out */
+	off: (Holiday & { day: string })[];
+}
+
+/** Hours and workdays per ISO week of a month, every week that touches it, counting only its own days */
+export function weekTotals(month: string, entries: { day: string; hours: number }[]): WeekTotal[] {
 	const { from, to } = monthPeriod(month);
-	const weeks = new Map<number, number>();
-	for (let day = from; day <= to; day = addDays(day, 1)) weeks.set(isoWeek(day).week, 0);
-	for (const e of entries) {
-		const { week } = isoWeek(e.day);
-		if (weeks.has(week)) weeks.set(week, weeks.get(week)! + e.hours);
+	const daysOff = holidays(Number(month.slice(0, 4)));
+	const weeks = new Map<number, WeekTotal>();
+	for (let day = from; day <= to; day = addDays(day, 1)) {
+		const { week } = isoWeek(day);
+		const total = weeks.get(week) ?? { week, hours: 0, workdays: 0, off: [] };
+		weeks.set(week, total);
+		if (parseDay(day).getUTCDay() % 6 === 0) continue;
+		const holiday = daysOff.get(day);
+		if (holiday) total.off.push({ day, ...holiday });
+		else total.workdays++;
 	}
-	return [...weeks].map(([week, hours]) => ({ week, hours }));
+	for (const e of entries) {
+		const total = weeks.get(isoWeek(e.day).week);
+		if (total) total.hours += e.hours;
+	}
+	return [...weeks.values()];
 }

@@ -3,7 +3,7 @@
 	import TimeTabs from '#lib/components/TimeTabs.svelte';
 	import { formatDay, formatMonth, formatWeekday } from '#lib/days.ts';
 	import { formatBreak, formatTime } from '#lib/duration.ts';
-	import { weekTotals } from '#lib/stats.ts';
+	import { weekTotals, type WeekTotal } from '#lib/stats.ts';
 	import { dayLines, dayWarnings } from '#lib/worktime.ts';
 	import type { TimeEntry } from '#lib/server/time.ts';
 	import type { PageProps } from './$types';
@@ -25,6 +25,13 @@
 		return [...sums].sort((a, b) => b[1] - a[1]);
 	});
 	const weeks = $derived(weekTotals(data.month, data.entries));
+	const workdaysTitle = ({ workdays, off }: WeekTotal) =>
+		[
+			`${workdays} ${workdays === 1 ? 'Arbeitstag' : 'Arbeitstage'}`,
+			...off.map(
+				(h) => `${h.day.slice(8)}.${h.day.slice(5, 7)}. ${h.name}${h.regional ? ' (Bayern)' : ''}`
+			)
+		].join(' · ');
 </script>
 
 <div class="head">
@@ -58,8 +65,15 @@
 	<h2>{formatMonth(data.month)}</h2>
 	<a class="button secondary" href="?month={data.next}" aria-label="Folgemonat">›</a>
 	<ul class="weeks" aria-label="Stunden je Kalenderwoche">
-		{#each weeks as { week, hours } (week)}
-			<li class:muted={!hours}>KW {week} <strong>{hours ? formatTime(hours) : '–'}</strong></li>
+		{#each weeks as total (total.week)}
+			<li class:muted={!total.hours}>
+				KW {total.week} <strong>{total.hours ? formatTime(total.hours) : '–'}</strong>
+				<span
+					class="workdays"
+					class:regional={total.off.some((h) => h.regional)}
+					title={workdaysTitle(total)}>/{total.workdays}</span
+				>
+			</li>
 		{/each}
 	</ul>
 </div>
@@ -178,6 +192,18 @@
 	.weeks .muted strong {
 		color: inherit;
 		font-weight: 400;
+	}
+	.workdays {
+		margin-left: 0.15rem;
+		padding: 0 0.15rem;
+		font-size: 0.8rem;
+		cursor: help;
+	}
+	/* A Bavarian holiday doesn't hold everywhere, so its week gets a striped underline */
+	.workdays.regional {
+		padding-bottom: 2px;
+		background: repeating-linear-gradient(-45deg, var(--muted) 0 1.5px, transparent 1.5px 3px)
+			bottom / 100% 3px no-repeat;
 	}
 	.day td {
 		background: var(--bg);
