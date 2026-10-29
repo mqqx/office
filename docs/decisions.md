@@ -47,6 +47,8 @@ The code is generic and so is this file: no client names, no real figures.
 | [D24](#d24) | The month header shows the hours of each calendar week                       |                                                                |
 | [D25](#d25) | Each calendar week shows its workdays, Bavarian holidays striped             |                                                                |
 | [D26](#d26) | The overview reads the books, month by month                                 |                                                                |
+| [D27](#d27) | The month's times read newest first, by calendar week                        |                                                                |
+| [D28](#d28) | The overview lists every earlier year's totals                               |                                                                |
 
 ---
 
@@ -313,3 +315,13 @@ links to its row. Within a day the
 entries keep their time order, and the totals per client and for the month stay at the foot. Past
 weeks aren't folded away: before an invoice the whole month is read anyway, and one order for
 every month beats one that flips when the month changes.
+
+## 2026-10-29 · Overview
+
+### <a id="d28"></a>D28 — The overview lists every earlier year's totals
+
+The overview only showed the current year ([D26](#d26)), so how a year compares to the ones before
+meant switching years on the accounting page one by one. Below the months, a table now lists every
+earlier year in the books, newest first, with what it billed and received, counted like the months:
+billed by the year an invoice was sent, received by the year its money arrived. Each year links to
+its accounting page. The current year stays out of the table, the tiles above already show it.

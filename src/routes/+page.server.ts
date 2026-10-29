@@ -1,5 +1,5 @@
 import { monthOf, today } from '#lib/days.ts';
-import { ledger, months } from '#lib/server/accounting.ts';
+import { ledger, months, pastYears } from '#lib/server/accounting.ts';
 import { db } from '#lib/server/app.ts';
 import { dueDate, listInvoices } from '#lib/server/invoices.ts';
 import { unbilledHours } from '#lib/server/time.ts';
@@ -23,6 +23,7 @@ export const load: PageServerLoad = () => {
 		unbilled: unbilledHours(db()),
 		months: byMonth,
 		billed: byMonth.reduce((sum, m) => sum + m.billed, 0),
-		received: byMonth.reduce((sum, m) => sum + m.received, 0)
+		received: byMonth.reduce((sum, m) => sum + m.received, 0),
+		pastYears: pastYears(rows, year)
 	};
 };

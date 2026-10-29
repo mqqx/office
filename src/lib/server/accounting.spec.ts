@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addBooking, deleteBooking, ledger, months, setBooked, years } from './accounting.ts';
+import {
+	addBooking,
+	deleteBooking,
+	ledger,
+	months,
+	pastYears,
+	setBooked,
+	years
+} from './accounting.ts';
 import { createClient, getClient } from './clients.ts';
 import { openDb, type Db } from './db.ts';
 import { createDraft, getInvoice, issue, markPaid, updateDraft } from './invoices.ts';
@@ -127,6 +135,28 @@ describe('months', () => {
 			{ month: '2026-01', billed: 600, received: 6000 },
 			{ month: '2026-02', billed: 1200, received: 600 },
 			{ month: '2026-03', billed: 0, received: 0 }
+		]);
+	});
+});
+
+describe('pastYears', () => {
+	it('shouldBillBySentAndReceiveByPaidYear_whenAPaymentCrossesYears', () => {
+		sheetInvoice('2024-12', 50, '2024-12-30', '2025-01-15');
+		sheetInvoice('2025-12', 100, '2025-12-30', '2026-01-15');
+		sheetInvoice('2026-01', 10, '2026-01-30', null);
+		addBooking(db, {
+			clientId: null,
+			description: 'Versicherung',
+			amount: -500,
+			sentOn: null,
+			bookedOn: '2025-01-10',
+			period: null,
+			hours: null
+		});
+
+		expect(pastYears(ledger(db), '2026')).toEqual([
+			{ year: '2025', billed: 6000, received: 3000 },
+			{ year: '2024', billed: 3000, received: 0 }
 		]);
 	});
 });

@@ -164,3 +164,17 @@ export function months(rows: LedgerRow[], year: string, through: string) {
 	}
 	return result;
 }
+
+/** What each year before `before` (YYYY) billed and received, newest first, counted like `months` */
+export function pastYears(rows: LedgerRow[], before: string) {
+	const byYear = new Map<string, { year: string; billed: number; received: number }>();
+	const year = (y: string) =>
+		byYear.get(y) ?? byYear.set(y, { year: y, billed: 0, received: 0 }).get(y)!;
+	for (const r of rows) {
+		if (r.kind !== 'income') continue;
+		if (r.sentOn && r.sentOn.slice(0, 4) < before) year(r.sentOn.slice(0, 4)).billed += r.amount;
+		if (r.bookedOn && r.bookedOn.slice(0, 4) < before)
+			year(r.bookedOn.slice(0, 4)).received += r.amount;
+	}
+	return [...byYear.values()].sort((a, b) => b.year.localeCompare(a.year));
+}

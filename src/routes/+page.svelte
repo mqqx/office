@@ -97,6 +97,26 @@
 	</table>
 </div>
 
+{#if data.pastYears.length}
+	<h2>Vorjahre</h2>
+	<div class="card table-wrap">
+		<table>
+			<thead>
+				<tr><th>Jahr</th><th class="num">Abgerechnet</th><th class="num">Eingegangen</th></tr>
+			</thead>
+			<tbody>
+				{#each data.pastYears as y (y.year)}
+					<tr>
+						<td><a href="/accounting?year={y.year}">{y.year}</a></td>
+						<td class="num" class:muted={!y.billed}>{formatEuro(y.billed)}</td>
+						<td class="num" class:muted={!y.received}>{formatEuro(y.received)}</td>
+					</tr>
+				{/each}
+			</tbody>
+		</table>
+	</div>
+{/if}
+
 <h2>Noch nicht abgerechnete Stunden</h2>
 {#if data.unbilled.length}
 	<div class="card table-wrap">
