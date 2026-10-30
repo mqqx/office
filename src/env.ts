@@ -36,6 +36,11 @@ export const variables = defineEnvVars({
 			'Claude API key, to word GitLab suggestions in German; without it they keep commit titles',
 		schema: optional
 	},
+	RECEIVABLES_TOKEN: {
+		description:
+			'Shared with wealth, which reads /api/receivables over the docker network; unset turns it off',
+		schema: optional
+	},
 	DEV_USER: {
 		description: 'Email to act as when running `vite dev` without Cloudflare Access',
 		schema: optional

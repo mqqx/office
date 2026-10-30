@@ -24,6 +24,10 @@ SvelteKit + SQLite (`node:sqlite`), hinter Cloudflare Access, gebaut wie `../tra
   die Nummer stehen und gibt die Stunden wieder frei. _Für Folgemonat kopieren_ schiebt den
   Zeitraum weiter und zählt „Monat 3 von 24“ auf „Monat 4 von 24“.
 
+- **Für wealth:** offene Rechnungen und noch nicht abgerechnete Stunden als JSON unter
+  `/api/receivables`, nur über das Docker-Netz des Hosts und mit `RECEIVABLES_TOKEN`
+  ([D33](docs/decisions.md#d33)).
+
 Warum etwas so gebaut ist, wie es ist, steht in [docs/decisions.md](docs/decisions.md).
 
 Ausgestellte PDFs liegen in der Datenbank. Wer `data/office.db` sichert, sichert alle Rechnungen.

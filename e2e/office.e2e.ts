@@ -1,3 +1,4 @@
+import { RECEIVABLES_TOKEN } from './env.ts';
 import { expect, test } from './fixtures.ts';
 
 // One database for the run (playwright.config.ts): the tests build on each other, in this order.
@@ -178,4 +179,26 @@ test('opens every page', async ({ page }) => {
 		expect(response?.ok(), path).toBe(true);
 		await page.waitForLoadState('networkidle');
 	}
+});
+
+test('gives wealth the receivables only with its token and only past Cloudflare', async ({
+	page
+}) => {
+	const url = '/api/receivables';
+	const bearer = { authorization: `Bearer ${RECEIVABLES_TOKEN}` };
+	expect((await page.request.get(url)).status()).toBe(404);
+	expect(
+		(await page.request.get(url, { headers: { authorization: 'Bearer nope' } })).status()
+	).toBe(404);
+	expect(
+		(
+			await page.request.get(url, { headers: { ...bearer, 'cf-connecting-ip': '192.0.2.1' } })
+		).status()
+	).toBe(404);
+	const answer = await page.request.get(url, { headers: bearer });
+	expect(answer.status()).toBe(200);
+	expect(await answer.json()).toMatchObject({
+		invoiced: expect.any(Number),
+		unbilled: expect.any(Number)
+	});
 });

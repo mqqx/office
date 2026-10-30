@@ -6,3 +6,5 @@ export const AUDIENCE = 'office-e2e';
 export const USER = 'tom@example.com';
 /** Written by serve.ts on every start; gitignored. Not test-results/: Playwright empties that */
 export const TOKEN_FILE = new URL('.access-token', import.meta.url).pathname;
+/** The token wealth would send for /api/receivables (D33); a dummy for the run */
+export const RECEIVABLES_TOKEN = 'e2e-receivables-token';

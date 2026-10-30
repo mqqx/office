@@ -1,7 +1,14 @@
 import { dev } from '$app/env';
-import { CF_ACCESS_AUD, CF_ACCESS_TEAM_DOMAIN, DEV_USER } from '$app/env/private';
+import {
+	CF_ACCESS_AUD,
+	CF_ACCESS_TEAM_DOMAIN,
+	DEV_USER,
+	RECEIVABLES_TOKEN
+} from '$app/env/private';
 import { db } from '#lib/server/app.ts';
 import { cloudflareAccessVerifier } from '#lib/server/auth.ts';
+import { internalCaller } from '#lib/server/internal.ts';
+import { receivables } from '#lib/server/receivables.ts';
 import { error } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 
@@ -23,6 +30,13 @@ export const init: ServerInit = () => {
 
 export const handle: Handle = async ({ event, resolve }) => {
 	if (event.url.pathname === '/healthz') return new Response('ok');
+
+	// wealth reads what is still owed, container to container, past Access (D33)
+	if (event.url.pathname === '/api/receivables') {
+		if (event.request.method !== 'GET' || !internalCaller(event.request, RECEIVABLES_TOKEN))
+			return new Response('Not found', { status: 404 });
+		return Response.json(receivables(db()), { headers: { 'cache-control': 'no-store' } });
+	}
 
 	if (verify) {
 		const token =

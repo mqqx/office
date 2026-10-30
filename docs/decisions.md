@@ -53,6 +53,7 @@ The code is generic and so is this file: no client names, no real figures.
 | [D30](#d30) | The timesheet shows weekdays and week sums; times only per client            | [D31](#d31), the date column                                   |
 | [D31](#d31) | Each day heads its entries, so the activity gets the full width              |                                                                |
 | [D32](#d32) | A draft's amounts are worked out when read, not stored                       |                                                                |
+| [D33](#d33) | wealth reads open invoices and unbilled hours past Access, by token          |                                                                |
 
 ---
 
@@ -373,3 +374,21 @@ booked, a rate changes, hours are marked as billed outside the app or another in
 them. Storing the draft's amounts on save left the overview, the invoice list and the check before
 issuing on a stale total. A draft now works out its net and gross each time it is read; only issuing
 writes them, and from then on the issued invoice keeps them.
+
+## 2026-10-30 · Other apps
+
+### <a id="d33"></a>D33 — wealth reads open invoices and unbilled hours past Access, by token
+
+wealth (`wealth.hmmr.dev`) counts what is still owed as part of a net worth. The figures are this
+app's: invoices sent and not paid, its own and those booked from before it ([D11](#d11)), and
+unbilled hours at the rate of their day. So wealth asks for them rather than having them typed in
+twice: `GET /api/receivables` returns the sums as JSON (`src/lib/server/receivables.ts`).
+
+wealth calls it container to container over the host's docker network (`http://office:3000`), so
+the request never meets Cloudflare Access, and this one path skips the Access check in the hook.
+In its place, `internalCaller` lets a request in only with the shared `RECEIVABLES_TOKEN` as a
+bearer token and only when it did not come through Cloudflare (no `cf-connecting-ip`), so even a
+leaked token is no use from the internet. Anything else gets a 404, as does every request while no
+token is set. Rejected: a Cloudflare Access service token for wealth, which would send the
+figures out through Cloudflare and back to the same host; and wealth reading `office.db` from a
+shared volume, which would tie wealth to this schema and give it a way to write the invoices.
