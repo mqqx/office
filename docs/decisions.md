@@ -55,6 +55,7 @@ The code is generic and so is this file: no client names, no real figures.
 | [D32](#d32) | A draft's amounts are worked out when read, not stored                       |                                                                |
 | [D33](#d33) | wealth reads open invoices and unbilled hours past Access, by token          |                                                                |
 | [D34](#d34) | Each invoice chooses which sender details its footer shows                   |                                                                |
+| [D35](#d35) | An issued invoice's timesheet downloads with a footer and times of its own   |                                                                |
 
 ---
 
@@ -412,3 +413,15 @@ filled in later in the settings shows up without touching each invoice. Issued i
 footer they were issued with, as they keep everything else. Rejected: a separate timesheet page
 for any client and date range with its own footer, since the invoice already has a period, a
 live preview and the timesheet download.
+
+### <a id="d35"></a>D35 — An issued invoice's timesheet downloads with a footer and times of its own
+
+Once issued, an invoice keeps its footer ([D34](#d34)), but its timesheet was never stored: each
+download sets it anew from the hours the invoice billed. So an issued invoice's page offers the
+footer's details and whether to list start and end as checkboxes for the timesheet's download,
+starting from the invoice's footer and the client's setting, with a live preview. The choice goes
+into the download's URL and is not saved; nothing that was sent changes.
+
+The invoice's own PDF stays the one stored at issuing, with no such choice. Rejected: setting it
+again with another footer, which would put a second, slightly different PDF of the same invoice
+number into circulation once the template has changed since, while the archive keeps the original.

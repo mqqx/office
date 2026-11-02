@@ -187,6 +187,39 @@ test('leaves a detail out of the footer once it is unticked', async ({ page }) =
 	await expect(page.getByRole('checkbox', { name: /Name/ })).toBeChecked();
 });
 
+test("downloads an issued invoice's timesheet with a footer and times of its own", async ({
+	page
+}) => {
+	await page.goto('/invoices');
+	await page.locator('select[name=clientId]').selectOption({ label: 'Acme Testing GmbH' });
+	await page.getByRole('button', { name: 'Neue Rechnung' }).click();
+	await expect(page).toHaveURL(/\/invoices\/\d+$/);
+	// January holds the hours the tests above booked
+	await page.locator('input[name=periodFrom]').fill('2026-01-01');
+	await page.locator('input[name=periodTo]').fill('2026-01-31');
+	await expect(page.getByText('Erfasste Stunden im Zeitraum')).toBeVisible();
+	page.once('dialog', (dialog) => dialog.accept());
+	await page.getByRole('button', { name: 'Ausstellen' }).click();
+	await expect(page.getByText('Ausgestellt.')).toBeVisible();
+
+	// The footer chosen before carries over: the address stays out
+	const download = page.getByRole('link', { name: 'Stundennachweis herunterladen' });
+	await expect(download).toHaveAttribute('href', /footer=name,taxId,pages&times=0$/);
+
+	// Each change previews the timesheet as it would download, without saving anything
+	const preview = page.waitForResponse(
+		(r) => r.url().includes('/timesheet?footer=name,taxId&times=0') && r.ok()
+	);
+	await page.getByRole('checkbox', { name: /Seitenzahlen/ }).uncheck();
+	expect((await preview).headers()['content-type']).toBe('application/pdf');
+	await page.getByRole('checkbox', { name: /Uhrzeiten/ }).check();
+	await expect(download).toHaveAttribute('href', /footer=name,taxId&times=1$/);
+	expect((await page.request.get((await download.getAttribute('href'))!)).ok()).toBe(true);
+
+	await page.reload();
+	await expect(page.getByRole('checkbox', { name: /Seitenzahlen/ })).toBeChecked();
+});
+
 test('opens every page', async ({ page }) => {
 	for (const path of ['/', '/time', '/time/stats', '/clients', '/invoices', '/accounting']) {
 		const response = await page.goto(path);

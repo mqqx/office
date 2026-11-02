@@ -294,11 +294,15 @@ export function timesheetTime(db: Db, invoice: Invoice): TimeEntry[] {
 	return invoice.status === 'draft' ? time : time.filter((e) => e.invoiceId === invoice.id);
 }
 
-/** The invoice's timesheet as a document of its own, to send along with the invoice */
-export function timesheetPdfData(db: Db, invoice: Invoice) {
+/**
+ * The invoice's timesheet as a document of its own, to send along with the invoice; `times`
+ * overrides the client's choice of listing start and end for this one document
+ */
+export function timesheetPdfData(db: Db, invoice: Invoice, times?: boolean) {
 	const issuer = getIssuer(db);
 	if (!issuer) throw new MissingIssuer();
-	const client = getClient(db, invoice.clientId)!;
+	const stored = getClient(db, invoice.clientId)!;
+	const client = { ...stored, timesheetTimes: times ?? stored.timesheetTimes };
 	const data = pdfData(
 		issuer,
 		client,

@@ -6,6 +6,13 @@
 	import FooterChoice from '#lib/components/FooterChoice.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import { formatDay, formatMonth, monthOf } from '#lib/days.ts';
+	import {
+		FOOTER_FIELDS,
+		footerParam,
+		isFooterField,
+		showsInFooter,
+		type FooterSelection
+	} from '#lib/footer.ts';
 	import { resolveItems, TAX_LABELS, TAXES, totals, type Item, type Tax } from '#lib/invoice.ts';
 	import { formatEuro, formatHours, parseAmount } from '#lib/money.ts';
 	import type { PageProps } from './$types';
@@ -45,7 +52,32 @@
 		tax = data.invoice.tax;
 		vatRate = de(data.invoice.vatRate);
 		lastPeriod = periodOf(data.invoice.periodFrom, data.invoice.periodTo);
+		sheetFooter = chosenFooter(data.invoice.footer);
+		sheetTimes = data.client.timesheetTimes;
+		previewSheet = false;
 	});
+
+	/**
+	 * An issued invoice's timesheet can be downloaded with another footer and with or without
+	 * start and end: the choice applies to that download only and is not saved, the invoice's PDF
+	 * stays as issued (D35)
+	 */
+	const chosenFooter = (selection: FooterSelection) =>
+		FOOTER_FIELDS.filter((f) => showsInFooter(selection, f));
+	// svelte-ignore state_referenced_locally
+	let sheetFooter = $state(chosenFooter(data.invoice.footer));
+	// svelte-ignore state_referenced_locally
+	let sheetTimes = $state(data.client.timesheetTimes);
+	let previewSheet = $state(false);
+	const sheetQuery = $derived(`footer=${footerParam(sheetFooter)}&times=${sheetTimes ? 1 : 0}`);
+	function sheetChanged(e: Event) {
+		const { name } = e.target as HTMLInputElement;
+		if (name !== 'footer' && name !== 'times') return;
+		const form = new FormData(e.currentTarget as HTMLFormElement);
+		sheetFooter = form.getAll('footer').filter(isFooterField);
+		sheetTimes = form.has('times');
+		previewSheet = true;
+	}
 
 	/**
 	 * Autosave: a draft saves itself shortly after the last change, without reloading the page,
@@ -134,7 +166,9 @@
 	 * so the old one stays in view instead of flashing white while the new one is set.
 	 */
 	const previewUrl = $derived(
-		`/invoices/${data.invoice.id}/pdf?v=${data.version}.${saves}#view=FitH`
+		previewSheet && !draft
+			? `/invoices/${data.invoice.id}/timesheet?${sheetQuery}#view=FitH`
+			: `/invoices/${data.invoice.id}/pdf?v=${data.version}.${saves}#view=FitH`
 	);
 	// svelte-ignore state_referenced_locally
 	let frames = $state([previewUrl, '']);
@@ -436,13 +470,31 @@
 
 				{#if form?.issued}<p class="ok">Ausgestellt. Das PDF ist gespeichert und bleibt so.</p>{/if}
 
-				<div class="actions">
-					<a class="button" href="/invoices/{invoice.id}/pdf?download">PDF herunterladen</a>
-					{#if data.hasTimesheet}
-						<a class="button secondary" href="/invoices/{invoice.id}/timesheet?download"
+				{#if data.hasTimesheet}
+					<form class="sheet" onchange={sheetChanged} onsubmit={(e) => e.preventDefault()}>
+						<FooterChoice
+							values={data.footer}
+							selection={invoice.footer}
+							legend="Fußzeile des Stundennachweises (nur für den Download)"
+						/>
+						<label class="inline">
+							<input type="checkbox" name="times" defaultChecked={data.client.timesheetTimes} />
+							Uhrzeiten von–bis zeigen, wo erfasst
+						</label>
+						<label class="inline">
+							<input type="checkbox" bind:checked={previewSheet} />
+							Stundennachweis in der Vorschau zeigen
+						</label>
+						<a
+							class="button secondary"
+							href="/invoices/{invoice.id}/timesheet?download&{sheetQuery}"
 							>Stundennachweis herunterladen</a
 						>
-					{/if}
+					</form>
+				{/if}
+
+				<div class="actions">
+					<a class="button" href="/invoices/{invoice.id}/pdf?download">PDF herunterladen</a>
 					{#if invoice.status === 'issued'}
 						<form method="POST" action="?/paid" class="paid" use:enhance>
 							<input type="date" name="paidOn" value={data.today} aria-label="Bezahlt am" />
@@ -558,6 +610,12 @@
 	}
 	iframe.back {
 		visibility: hidden;
+	}
+	.sheet {
+		display: grid;
+		justify-items: start;
+		gap: 0.6rem;
+		margin-bottom: 1rem;
 	}
 	.wide {
 		margin-top: 0.85rem;

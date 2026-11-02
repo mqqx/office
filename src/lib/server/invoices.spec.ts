@@ -198,6 +198,26 @@ describe('timesheet', () => {
 		]);
 	});
 
+	it('shouldFollowTheDownloadsChoiceOfTimes_overTheClients', () => {
+		addTime(db, {
+			clientId,
+			day: '2026-10-02',
+			hours: 3,
+			description: 'API',
+			start: '09:00',
+			end: '12:00'
+		});
+		const id = octoberDraft();
+		const sheet = (times?: boolean) =>
+			timesheetPdfData(db, getInvoice(db, id)!, times).invoice.timesheet;
+
+		expect(sheet(true)).toEqual([
+			{ date: '2026-10-02', hours: 3, description: 'API', start: '09:00', end: '12:00' }
+		]);
+		updateClient(db, clientId, { ...getClient(db, clientId)!, timesheetTimes: true });
+		expect(sheet(false)).toEqual([{ date: '2026-10-02', hours: 3, description: 'API' }]);
+	});
+
 	it('shouldListNothing_whenCancelled', async () => {
 		addTime(db, { clientId, day: '2026-10-02', hours: 4, description: 'API' });
 		const id = octoberDraft();

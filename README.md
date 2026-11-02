@@ -25,6 +25,8 @@ SvelteKit + SQLite (`node:sqlite`), hinter Cloudflare Access, gebaut wie `../tra
   Zeitraum weiter und zählt „Monat 3 von 24“ auf „Monat 4 von 24“.
   Welche Absenderangaben die Fußzeile von Rechnung und Tätigkeitsnachweis zeigt, wird je
   Rechnung angehakt und gilt für die nächste des Kunden weiter ([D34](docs/decisions.md#d34)).
+  Den Tätigkeitsnachweis einer ausgestellten Rechnung gibt es auch mit anderer Fußzeile und mit
+  oder ohne Uhrzeiten, nur für den Download ([D35](docs/decisions.md#d35)).
 
 - **Für wealth:** offene Rechnungen und noch nicht abgerechnete Stunden als JSON unter
   `/api/receivables`, nur über das Docker-Netz des Hosts und mit `RECEIVABLES_TOKEN`

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { footerLine, footerValues } from './footer.ts';
+import { footerLine, footerParam, footerValues, parseFooterParam } from './footer.ts';
 
 const sender = {
 	name: 'Example Dev LLC',
@@ -35,5 +35,18 @@ describe('footer', () => {
 			'website',
 			'pages'
 		]);
+	});
+
+	it('shouldKeepTheInvoicesFooter_whenTheDownloadChoosesNone', () => {
+		expect(parseFooterParam(null)).toBeUndefined();
+	});
+
+	it('shouldReadTheChosenFields_whenTheDownloadChoosesSome', () => {
+		expect(parseFooterParam(footerParam(['name', 'pages']))).toEqual(['name', 'pages']);
+		expect(parseFooterParam('name,bogus')).toEqual(['name']);
+	});
+
+	it('shouldShowNothing_whenTheDownloadTicksNothing', () => {
+		expect(parseFooterParam('')).toEqual([]);
 	});
 });

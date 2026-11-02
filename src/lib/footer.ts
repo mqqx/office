@@ -20,6 +20,15 @@ export const isFooterField = (value: unknown): value is FooterField =>
 export const showsInFooter = (selection: FooterSelection, field: FooterField) =>
 	selection === null || selection.includes(field);
 
+/** The footer as a URL parameter, e.g. `name,pages`; empty for none */
+export const footerParam = (selection: FooterField[]) => selection.join(',');
+
+/** A footer chosen for one download; undefined without the parameter, so the invoice's own applies */
+export function parseFooterParam(value: string | null): FooterField[] | undefined {
+	if (value === null) return undefined;
+	return value.split(',').filter(isFooterField);
+}
+
 interface Sender {
 	name: string;
 	address: string[];

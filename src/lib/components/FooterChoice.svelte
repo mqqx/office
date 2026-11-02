@@ -9,15 +9,20 @@
 
 	let {
 		values,
-		selection
-	}: { values: Partial<Record<FooterField, string>>; selection: FooterSelection } = $props();
+		selection,
+		legend = 'Fußzeile von Rechnung und Tätigkeitsnachweis'
+	}: {
+		values: Partial<Record<FooterField, string>>;
+		selection: FooterSelection;
+		legend?: string;
+	} = $props();
 
 	const offered = $derived(FOOTER_FIELDS.filter((f) => values[f]));
 </script>
 
 {#if offered.length}
 	<fieldset>
-		<legend>Fußzeile von Rechnung und Tätigkeitsnachweis</legend>
+		<legend>{legend}</legend>
 		{#each offered as field (field)}
 			<label class="inline">
 				<input
