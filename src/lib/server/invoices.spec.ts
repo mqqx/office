@@ -237,6 +237,35 @@ describe('duplicate', () => {
 	});
 });
 
+describe('footer', () => {
+	it('shouldShowEveryDetail_whenTheInvoiceChoseNone', () => {
+		const data = draftPdfData(db, getInvoice(db, octoberDraft())!);
+
+		expect(data.issuer.footer).toEqual([
+			'Example Dev LLC',
+			'100 Example Street, Springfield',
+			'EIN (US) 00-0000000'
+		]);
+	});
+
+	it('shouldShowOnlyTheChosenDetails_inInvoiceAndTimesheet', () => {
+		addTime(db, { clientId, day: '2026-10-02', hours: 4, description: 'API' });
+		const id = octoberDraft();
+		updateDraft(db, id, { ...getInvoice(db, id)!, footer: ['name'] });
+
+		expect(draftPdfData(db, getInvoice(db, id)!).issuer.footer).toEqual(['Example Dev LLC']);
+		expect(timesheetPdfData(db, getInvoice(db, id)!).issuer.footer).toEqual(['Example Dev LLC']);
+	});
+
+	it('shouldCarryTheChoiceOver_whenTheNextInvoiceIsCreatedOrCopied', () => {
+		const id = octoberDraft();
+		updateDraft(db, id, { ...getInvoice(db, id)!, footer: [] });
+
+		expect(getInvoice(db, duplicate(db, id))!.footer).toEqual([]);
+		expect(getInvoice(db, createDraft(db, getClient(db, clientId)!))!.footer).toEqual([]);
+	});
+});
+
 describe('bank accounts', () => {
 	const printedIbans = (id: number) =>
 		(draftPdfData(db, getInvoice(db, id)!).issuer.bank as { iban: string }[]).map((b) => b.iban);

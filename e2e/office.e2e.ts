@@ -173,6 +173,20 @@ test('previews a draft invoice as PDF', async ({ page }) => {
 	await expect(page.locator('iframe[title=PDF-Vorschau]')).toBeVisible();
 });
 
+test('leaves a detail out of the footer once it is unticked', async ({ page }) => {
+	await page.goto('/invoices');
+	await page.getByRole('link', { name: 'Entwurf' }).first().click();
+	const address = page.getByRole('checkbox', { name: /Anschrift/ });
+	await expect(address).toBeChecked();
+	// Unticking saves the draft and reloads the preview with the new footer
+	const pdf = page.waitForResponse((r) => /\/invoices\/\d+\/pdf\?v=.+\.1/.test(r.url()) && r.ok());
+	await address.uncheck();
+	await pdf;
+	await page.reload();
+	await expect(page.getByRole('checkbox', { name: /Anschrift/ })).not.toBeChecked();
+	await expect(page.getByRole('checkbox', { name: /Name/ })).toBeChecked();
+});
+
 test('opens every page', async ({ page }) => {
 	for (const path of ['/', '/time', '/time/stats', '/clients', '/invoices', '/accounting']) {
 		const response = await page.goto(path);

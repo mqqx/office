@@ -54,6 +54,7 @@ The code is generic and so is this file: no client names, no real figures.
 | [D31](#d31) | Each day heads its entries, so the activity gets the full width              |                                                                |
 | [D32](#d32) | A draft's amounts are worked out when read, not stored                       |                                                                |
 | [D33](#d33) | wealth reads open invoices and unbilled hours past Access, by token          |                                                                |
+| [D34](#d34) | Each invoice chooses which sender details its footer shows                   |                                                                |
 
 ---
 
@@ -392,3 +393,21 @@ leaked token is no use from the internet. Anything else gets a 404, as does ever
 token is set. Rejected: a Cloudflare Access service token for wealth, which would send the
 figures out through Cloudflare and back to the same host; and wealth reading `office.db` from a
 shared volume, which would tie wealth to this schema and give it a way to write the invoices.
+
+## 2026-11-02 · Invoices
+
+### <a id="d34"></a>D34 — Each invoice chooses which sender details its footer shows
+
+The footer listed name, address, tax number, email and website on every page, also on the
+timesheet sent along with the invoice, where a client often needs no more than who it is from. An
+invoice now ticks which of them its footer shows; the editor previews the choice live, and the
+timesheet follows the invoice. Nothing ticked leaves the footer empty, without its rule, except for
+page numbers on longer PDFs. Dropping details there is safe for the invoice itself: its header and
+address line carry name, address and tax number, which an invoice must show.
+
+A new draft starts with the footer of the client's latest invoice, and a copy for the next month
+keeps it, so the choice is made once per client. All details ticked is stored as "all", so a detail
+filled in later in the settings shows up without touching each invoice. Issued invoices keep the
+footer they were issued with, as they keep everything else. Rejected: a separate timesheet page
+for any client and date range with its own footer, since the invoice already has a period, a
+live preview and the timesheet download.

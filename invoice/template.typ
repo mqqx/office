@@ -45,12 +45,16 @@
   set text(font: "Inter", size: 9.5pt, lang: "de", fill: rgb("#111827"))
   set par(leading: 0.65em)
 
-  let footer-line = (
-    issuer.name,
-    issuer.address.join(", "),
-    issuer.tax-id-label + " " + issuer.tax-id,
-    ..(issuer.at("email", default: none), issuer.at("website", default: none)).filter(x => x != none),
-  )
+  // Die App gibt die gewählten Angaben als "footer" mit; ohne sie stehen alle da
+  let footer-line = issuer.at("footer", default: none)
+  if footer-line == none {
+    footer-line = (
+      issuer.name,
+      issuer.address.join(", "),
+      issuer.tax-id-label + " " + issuer.tax-id,
+      ..(issuer.at("email", default: none), issuer.at("website", default: none)).filter(x => x != none),
+    )
+  }
 
   set page(
     paper: "a4",
@@ -60,6 +64,9 @@
     },
     margin: (top: 20mm, bottom: 28mm, left: 22mm, right: 20mm),
     footer: context {
+      let pages = counter(page).final().first()
+      // Ohne Angaben und auf einer Seite bleibt die Fußzeile ganz leer, auch ohne Linie
+      if footer-line.len() == 0 and pages == 1 { return }
       set text(size: 7.5pt, fill: muted)
       line(length: 100%, stroke: 0.5pt + rule)
       v(-2pt)

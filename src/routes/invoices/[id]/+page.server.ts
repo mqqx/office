@@ -3,6 +3,7 @@ import { isTax, type Item } from '#lib/invoice.ts';
 import { db } from '#lib/server/app.ts';
 import { getClient } from '#lib/server/clients.ts';
 import { selectionFromForm } from '#lib/banks.ts';
+import { footerValues, isFooterField, type FooterSelection } from '#lib/footer.ts';
 import { amount, isDay, optionalText, text } from '#lib/server/forms.ts';
 import { getIssuer } from '#lib/server/settings.ts';
 import {
@@ -31,6 +32,7 @@ export const load: PageServerLoad = ({ params }) => {
 		invoice,
 		client: getClient(db(), invoice.clientId)!,
 		banks: getIssuer(db())?.bank ?? [],
+		footer: footerOptions(),
 		time: invoice.status === 'draft' ? invoiceTime(db(), invoice) : [],
 		hasTimesheet: timesheetTime(db(), invoice).length > 0,
 		due: dueDate(invoice),
@@ -39,6 +41,22 @@ export const load: PageServerLoad = ({ params }) => {
 		version: Date.now()
 	};
 };
+
+/** The sender's details the footer can show, with the text each one prints */
+const footerOptions = () => {
+	const issuer = getIssuer(db());
+	return issuer ? footerValues(issuer) : {};
+};
+
+/**
+ * The ticked footer fields; all of them ticked is stored as "all", so a detail filled in
+ * later in the settings shows up as well
+ */
+function parseFooter(form: FormData): FooterSelection {
+	const chosen = form.getAll('footer').filter(isFooterField);
+	const offered = Object.keys(footerOptions());
+	return offered.every((f) => chosen.includes(f as never)) ? null : chosen;
+}
 
 function parseItems(raw: string): Item[] | null {
 	try {
@@ -86,6 +104,7 @@ function parseDraft(form: FormData): DraftInput | string {
 		dueDays: Number(text(form, 'dueDays')) || 14,
 		attachTimesheet: form.has('attachTimesheet'),
 		banks,
+		footer: parseFooter(form),
 		items
 	};
 }

@@ -3,6 +3,7 @@
 	import { beforeNavigate, invalidateAll } from '$app/navigation';
 	import { untrack } from 'svelte';
 	import BankChoice from '#lib/components/BankChoice.svelte';
+	import FooterChoice from '#lib/components/FooterChoice.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import { formatDay, formatMonth, monthOf } from '#lib/days.ts';
 	import { resolveItems, TAX_LABELS, TAXES, totals, type Item, type Tax } from '#lib/invoice.ts';
@@ -356,6 +357,7 @@
 						Tätigkeitsnachweis anhängen (wenn Stunden abgerechnet werden)
 					</label>
 					<BankChoice banks={data.banks} selection={invoice.banks} />
+					<FooterChoice values={data.footer} selection={invoice.footer} />
 
 					<details>
 						<summary>Texte anpassen</summary>

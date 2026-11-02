@@ -127,6 +127,10 @@ const MIGRATIONS = [
 	// Whether a client's timesheet shows each entry's start and end, not only its hours
 	`
 	ALTER TABLE client ADD COLUMN timesheet_times INTEGER NOT NULL DEFAULT 0;
+	`,
+	// Which sender details an invoice's footer shows, as a JSON list; NULL shows them all
+	`
+	ALTER TABLE invoice ADD COLUMN footer TEXT;
 	`
 ];
 

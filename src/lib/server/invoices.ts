@@ -1,4 +1,5 @@
 import { selectBanks, type BankSelection } from '#lib/banks.ts';
+import { footerLine, type FooterSelection } from '#lib/footer.ts';
 import { addDays, formatMonth, monthOf, monthPeriod, nextPeriod, today } from '#lib/days.ts';
 import {
 	nextInstalment,
@@ -31,6 +32,8 @@ export interface Invoice {
 	dueDays: number;
 	attachTimesheet: boolean;
 	banks: BankSelection;
+	/** Sender details in the footer of the invoice and its timesheet */
+	footer: FooterSelection;
 	items: Item[];
 	net: number;
 	gross: number;
@@ -51,6 +54,7 @@ export type DraftInput = Pick<
 	| 'dueDays'
 	| 'attachTimesheet'
 	| 'banks'
+	| 'footer'
 	| 'items'
 >;
 
@@ -59,7 +63,7 @@ export class MissingIssuer extends Error {}
 
 const SELECT = `SELECT i.id, i.client_id AS clientId, c.name AS clientName, i.number, i.status,
 	i.date, i.period_from AS periodFrom, i.period_to AS periodTo, i.title, i.intro, i.note, i.tax,
-	i.vat_rate AS vatRate, i.due_days AS dueDays, i.attach_timesheet AS attachTimesheet, i.banks, i.items,
+	i.vat_rate AS vatRate, i.due_days AS dueDays, i.attach_timesheet AS attachTimesheet, i.banks, i.footer, i.items,
 	i.net, i.gross, i.issued_at AS issuedAt, i.paid_on AS paidOn
 	FROM invoice i JOIN client c ON c.id = i.client_id`;
 
@@ -68,6 +72,7 @@ const toInvoice = (row: Record<string, unknown>) =>
 		...row,
 		attachTimesheet: row.attachTimesheet === 1,
 		banks: row.banks ? JSON.parse(row.banks as string) : null,
+		footer: row.footer ? JSON.parse(row.footer as string) : null,
 		items: JSON.parse(row.items as string)
 	}) as unknown as Invoice;
 
@@ -127,16 +132,25 @@ export function createDraft(db: Db, client: Client): number {
 		dueDays: client.dueDays,
 		attachTimesheet: true,
 		banks: client.banks,
+		footer: lastFooter(db, client.id),
 		items
 	});
+}
+
+/** The footer of the client's latest invoice, so a choice made once carries over to the next */
+function lastFooter(db: Db, clientId: number): FooterSelection {
+	const row = db
+		.prepare('SELECT footer FROM invoice WHERE client_id = ? ORDER BY id DESC LIMIT 1')
+		.get(clientId) as { footer: string | null } | undefined;
+	return row?.footer ? JSON.parse(row.footer) : null;
 }
 
 function insertDraft(db: Db, clientId: number, input: DraftInput): number {
 	const { lastInsertRowid } = db
 		.prepare(
 			`INSERT INTO invoice (client_id, date, period_from, period_to, title, intro, note, tax,
-				vat_rate, due_days, attach_timesheet, banks, items)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+				vat_rate, due_days, attach_timesheet, banks, footer, items)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 		)
 		.run(
 			clientId,
@@ -151,6 +165,7 @@ function insertDraft(db: Db, clientId: number, input: DraftInput): number {
 			input.dueDays,
 			input.attachTimesheet ? 1 : 0,
 			input.banks && JSON.stringify(input.banks),
+			input.footer && JSON.stringify(input.footer),
 			JSON.stringify(input.items)
 		);
 	return Number(lastInsertRowid);
@@ -160,7 +175,7 @@ export function updateDraft(db: Db, id: number, input: DraftInput) {
 	const { changes } = db
 		.prepare(
 			`UPDATE invoice SET date = ?, period_from = ?, period_to = ?, title = ?, intro = ?, note = ?,
-				tax = ?, vat_rate = ?, due_days = ?, attach_timesheet = ?, banks = ?, items = ?
+				tax = ?, vat_rate = ?, due_days = ?, attach_timesheet = ?, banks = ?, footer = ?, items = ?
 			 WHERE id = ? AND status = 'draft'`
 		)
 		.run(
@@ -175,6 +190,7 @@ export function updateDraft(db: Db, id: number, input: DraftInput) {
 			input.dueDays,
 			input.attachTimesheet ? 1 : 0,
 			input.banks && JSON.stringify(input.banks),
+			input.footer && JSON.stringify(input.footer),
 			JSON.stringify(input.items),
 			id
 		);
@@ -208,7 +224,8 @@ export function pdfData(
 			email: issuer.email,
 			website: issuer.website,
 			signature: issuer.signature,
-			bank: selectBanks(issuer.bank, invoice.banks)
+			bank: selectBanks(issuer.bank, invoice.banks),
+			footer: footerLine(issuer, invoice.footer)
 		}),
 		invoice: compact({
 			draft: number === null,
@@ -390,6 +407,7 @@ export function duplicate(db: Db, id: number): number {
 		dueDays: source.dueDays,
 		attachTimesheet: source.attachTimesheet,
 		banks: source.banks,
+		footer: source.footer,
 		items: source.items.map((item) => ({
 			...item,
 			description: nextInstalment(item.description),

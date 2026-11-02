@@ -23,6 +23,8 @@ SvelteKit + SQLite (`node:sqlite`), hinter Cloudflare Access, gebaut wie `../tra
   eingefroren, erfasste Stunden des Zeitraums gelten als abgerechnet) → _bezahlt_. Stornieren lässt
   die Nummer stehen und gibt die Stunden wieder frei. _Für Folgemonat kopieren_ schiebt den
   Zeitraum weiter und zählt „Monat 3 von 24“ auf „Monat 4 von 24“.
+  Welche Absenderangaben die Fußzeile von Rechnung und Tätigkeitsnachweis zeigt, wird je
+  Rechnung angehakt und gilt für die nächste des Kunden weiter ([D34](docs/decisions.md#d34)).
 
 - **Für wealth:** offene Rechnungen und noch nicht abgerechnete Stunden als JSON unter
   `/api/receivables`, nur über das Docker-Netz des Hosts und mit `RECEIVABLES_TOKEN`
