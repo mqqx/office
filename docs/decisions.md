@@ -398,12 +398,13 @@ shared volume, which would tie wealth to this schema and give it a way to write 
 
 ### <a id="d34"></a>D34 — Each invoice chooses which sender details its footer shows
 
-The footer listed name, address, tax number, email and website on every page, also on the
-timesheet sent along with the invoice, where a client often needs no more than who it is from. An
-invoice now ticks which of them its footer shows; the editor previews the choice live, and the
-timesheet follows the invoice. Nothing ticked leaves the footer empty, without its rule, except for
-page numbers on longer PDFs. Dropping details there is safe for the invoice itself: its header and
-address line carry name, address and tax number, which an invoice must show.
+The footer listed name, address, tax number, email and website on every page, also on the timesheet
+sent along with the invoice, where a client often needs no more than who it is from. An invoice now
+ticks which of them its footer shows, and whether it numbers the pages; the editor previews the
+choice live, and the timesheet follows the invoice. Nothing ticked leaves the footer empty, without
+even its rule. Page numbers only ever show from two pages on, as before. Dropping details there is
+safe for the invoice itself: its header and address line carry name, address and tax number, which
+an invoice must show.
 
 A new draft starts with the footer of the client's latest invoice, and a copy for the next month
 keeps it, so the choice is made once per client. All details ticked is stored as "all", so a detail

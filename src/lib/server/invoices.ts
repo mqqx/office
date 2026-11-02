@@ -1,5 +1,5 @@
 import { selectBanks, type BankSelection } from '#lib/banks.ts';
-import { footerLine, type FooterSelection } from '#lib/footer.ts';
+import { footerLine, showsInFooter, type FooterSelection } from '#lib/footer.ts';
 import { addDays, formatMonth, monthOf, monthPeriod, nextPeriod, today } from '#lib/days.ts';
 import {
 	nextInstalment,
@@ -225,7 +225,8 @@ export function pdfData(
 			website: issuer.website,
 			signature: issuer.signature,
 			bank: selectBanks(issuer.bank, invoice.banks),
-			footer: footerLine(issuer, invoice.footer)
+			footer: footerLine(issuer, invoice.footer),
+			'page-numbers': showsInFooter(invoice.footer, 'pages')
 		}),
 		invoice: compact({
 			draft: number === null,

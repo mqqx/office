@@ -28,6 +28,12 @@ describe('footer', () => {
 	});
 
 	it('shouldOfferNoEmail_whenTheSenderHasNone', () => {
-		expect(Object.keys(footerValues(sender))).toEqual(['name', 'address', 'taxId', 'website']);
+		expect(Object.keys(footerValues(sender))).toEqual([
+			'name',
+			'address',
+			'taxId',
+			'website',
+			'pages'
+		]);
 	});
 });

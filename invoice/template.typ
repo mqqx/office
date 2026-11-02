@@ -64,17 +64,17 @@
     },
     margin: (top: 20mm, bottom: 28mm, left: 22mm, right: 20mm),
     footer: context {
-      let pages = counter(page).final().first()
-      // Ohne Angaben und auf einer Seite bleibt die Fußzeile ganz leer, auch ohne Linie
-      if footer-line.len() == 0 and pages == 1 { return }
+      // Seitenzahlen erst ab zwei Seiten, etwa mit Tätigkeitsnachweis, und nur wenn gewünscht
+      let numbered = issuer.at("page-numbers", default: true) and counter(page).final().first() > 1
+      // Ohne Angaben und ohne Seitenzahlen bleibt die Fußzeile ganz leer, auch ohne Linie
+      if footer-line.len() == 0 and not numbered { return }
       set text(size: 7.5pt, fill: muted)
       line(length: 100%, stroke: 0.5pt + rule)
       v(-2pt)
       grid(
         columns: (1fr, auto),
         footer-line.join("  ·  "),
-        // Seitenzahlen erst ab zwei Seiten, etwa mit Tätigkeitsnachweis
-        if counter(page).final().first() > 1 [Seite #counter(page).display() von #counter(page).final().first()],
+        if numbered [Seite #counter(page).display() von #counter(page).final().first()],
       )
     },
   )

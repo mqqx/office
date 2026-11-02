@@ -257,6 +257,17 @@ describe('footer', () => {
 		expect(timesheetPdfData(db, getInvoice(db, id)!).issuer.footer).toEqual(['Example Dev LLC']);
 	});
 
+	it('shouldNumberThePages_onlyWhenChosen', () => {
+		const id = octoberDraft();
+		expect(draftPdfData(db, getInvoice(db, id)!).issuer['page-numbers']).toBe(true);
+
+		updateDraft(db, id, { ...getInvoice(db, id)!, footer: ['name'] });
+		expect(draftPdfData(db, getInvoice(db, id)!).issuer['page-numbers']).toBe(false);
+
+		updateDraft(db, id, { ...getInvoice(db, id)!, footer: ['pages'] });
+		expect(draftPdfData(db, getInvoice(db, id)!).issuer['page-numbers']).toBe(true);
+	});
+
 	it('shouldCarryTheChoiceOver_whenTheNextInvoiceIsCreatedOrCopied', () => {
 		const id = octoberDraft();
 		updateDraft(db, id, { ...getInvoice(db, id)!, footer: [] });
