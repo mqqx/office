@@ -1,6 +1,6 @@
 # Build stage on the machine's own platform: the output is plain JavaScript, so an
 # amd64 image built on an arm64 laptop only emulates the small runtime stage
-FROM --platform=$BUILDPLATFORM node:24.22.2-alpine AS build
+FROM --platform=$BUILDPLATFORM node:26.13.0-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci
@@ -20,7 +20,7 @@ RUN case "$TARGETARCH" in \
  && echo "$sha  typst.tar.xz" | sha256sum -c - \
  && tar -xJf typst.tar.xz --strip-components=1 -C /usr/local/bin "typst-$arch-unknown-linux-musl/typst"
 
-FROM node:24.22.2-alpine
+FROM node:26.13.0-alpine
 WORKDIR /app
 ENV NODE_ENV=production \
     DATA_DIR=/data \
