@@ -55,6 +55,7 @@ Lokal braucht es `typst` im PATH (`brew install typst`); das Image bringt eine g
 ```bash
 cp .env.example office.env   # Cloudflare-Access-Werte eintragen
 ops/release.sh 0.1.0         # Checks, Image, Tag, Deploy nach /opt/office
+ops/release.sh 0.1.0 --dry-run   # nur Checks und Image-Build, nichts wird gepusht
 # einmalig stattdessen: ops/first-deploy.sh (GitHub-Repo, office.env, Release, Backup-Cron)
 ```
 

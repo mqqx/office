@@ -10,7 +10,8 @@ cd "$(dirname "$0")/.."
 
 NAME=${1:?usage: ops/set-secret.sh NAME}
 ENV_FILE=${ENV_FILE:-office.env}
-HOST=root@167.235.51.118
+# The address lives in the infra repo next to this one, like for ops/release.sh
+HOST=$("$(dirname "$0")/../../infra/bin/vps" host)
 DIR=/opt/office
 
 case "$NAME" in

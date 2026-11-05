@@ -11,7 +11,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-HOST=root@167.235.51.118
+# The address lives in the infra repo next to this one, like for ops/release.sh
+HOST=$("$(dirname "$0")/../../infra/bin/vps" host)
 VERSION=${VERSION:-0.1.0}
 CRON='50 3 * * * /usr/local/bin/app-offsite.sh office /opt/office/data/office.db >> /var/log/app-backup.log 2>&1'
 
