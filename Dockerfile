@@ -5,6 +5,9 @@ WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci
 COPY . .
+# Stamped into the footer by vite.config.ts; ops/release.sh passes them
+ARG APP_VERSION=dev
+ARG APP_REVISION=
 RUN npm run build && npm prune --omit=dev
 
 # Typst sets the PDFs: the official static musl build, pinned and checked by its hash

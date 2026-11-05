@@ -22,6 +22,12 @@
 	// svelte-ignore state_referenced_locally
 	let theme = $state<(typeof THEMES)[number]>(data.theme);
 
+	const VERSION = __APP_VERSION__ === 'dev' ? 'dev' : `v${__APP_VERSION__}`;
+	const RELEASE_URL =
+		__APP_VERSION__ === 'dev'
+			? undefined
+			: `https://github.com/mqqx/office/releases/tag/v${__APP_VERSION__}`;
+
 	function cycleTheme() {
 		theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
 		document.documentElement.dataset.theme = theme;
@@ -55,6 +61,13 @@
 	{/if}
 	{@render children()}
 </main>
+
+<!-- Which release runs: small and out of the way, below the content -->
+<footer class:wide={page.url.pathname === '/time'}>
+	<a href={RELEASE_URL} title={__APP_REVISION__ ? `Commit ${__APP_REVISION__}` : undefined}
+		>{VERSION}</a
+	>
+</footer>
 
 <style>
 	:global(:root) {
@@ -112,7 +125,11 @@
 	:global(*) {
 		box-sizing: border-box;
 	}
+	/* A column, so the footer sits at the bottom edge on short pages (app.html's wrapper is display: contents) */
 	:global(body) {
+		display: flex;
+		flex-direction: column;
+		min-height: 100vh;
 		margin: 0;
 		background: var(--bg);
 		color: var(--text);
@@ -290,12 +307,33 @@
 		font-size: 0.85rem;
 	}
 	main {
+		flex: 1;
+		width: 100%;
 		max-width: 68rem;
 		margin: 0 auto;
 		padding: 1.5rem var(--gutter) 3rem;
 	}
-	main.wide {
+	main.wide,
+	footer.wide {
 		max-width: none;
+	}
+	footer {
+		width: 100%;
+		max-width: 68rem;
+		margin: 0 auto;
+		padding: 0 var(--gutter) 0.75rem;
+		text-align: right;
+		font-size: 11px;
+	}
+	footer a {
+		color: var(--muted);
+		opacity: 0.6;
+		text-decoration: none;
+	}
+	footer a[href]:hover,
+	footer a[href]:focus-visible {
+		opacity: 1;
+		text-decoration: underline;
 	}
 	.notice {
 		background: var(--warn-soft);
