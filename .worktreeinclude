@@ -1,0 +1,4 @@
+# Gitignored files Claude copies into a new worktree (gitignore syntax)
+.env
+# own copy of the dev database, so worktree runs don't touch main's data
+data/
