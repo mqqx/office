@@ -64,9 +64,9 @@
 
 <!-- Which release runs: small and out of the way, below the content -->
 <footer class:wide={page.url.pathname === '/time'}>
-	<a href={RELEASE_URL} title={__APP_REVISION__ ? `Commit ${__APP_REVISION__}` : undefined}
-		>{VERSION}</a
-	>
+	<a href={RELEASE_URL} title={__APP_REVISION__ ? `Commit ${__APP_REVISION__}` : undefined}>
+		{VERSION}
+	</a>
 </footer>
 
 <style>

@@ -249,28 +249,23 @@
 					onchange={changed}
 				>
 					<div class="fields dates">
-						<label
-							>Rechnungsdatum <input
-								type="date"
-								name="date"
-								defaultValue={invoice.date}
-								required
-							/></label
-						>
-						<label class="from"
-							>Leistung von <input
+						<label>
+							Rechnungsdatum <input type="date" name="date" defaultValue={invoice.date} required />
+						</label>
+						<label class="from">
+							Leistung von <input
 								type="date"
 								name="periodFrom"
 								defaultValue={invoice.periodFrom ?? ''}
-							/></label
-						>
-						<label
-							>Leistung bis <input
+							/>
+						</label>
+						<label>
+							Leistung bis <input
 								type="date"
 								name="periodTo"
 								defaultValue={invoice.periodTo ?? ''}
-							/></label
-						>
+							/>
+						</label>
 					</div>
 					<label class="wide">
 						Titel
@@ -307,9 +302,9 @@
 									{/if}
 								</label>
 								<label class="small">Einheit <input bind:value={row.unit} /></label>
-								<label class="small"
-									>Preis (€) <input bind:value={row.price} inputmode="decimal" /></label
-								>
+								<label class="small">
+									Preis (€) <input bind:value={row.price} inputmode="decimal" />
+								</label>
 								<div class="num line-total">
 									{formatEuro(resolveItems([items[i]], hours)[0].quantity * items[i].price)}
 								</div>
@@ -320,8 +315,10 @@
 										rows.splice(i, 1);
 										changed();
 									}}
-									aria-label="Position entfernen">×</button
+									aria-label="Position entfernen"
 								>
+									×
+								</button>
 							</div>
 						{/each}
 					</div>
@@ -332,16 +329,20 @@
 							onclick={() => {
 								addRow();
 								changed();
-							}}>+ Position</button
+							}}
 						>
+							+ Position
+						</button>
 						<button
 							type="button"
 							class="secondary"
 							onclick={() => {
 								addRow(true);
 								changed();
-							}}>+ Stunden</button
+							}}
 						>
+							+ Stunden
+						</button>
 					</div>
 					<input type="hidden" name="items" value={JSON.stringify(items)} />
 
@@ -363,24 +364,20 @@
 							</select>
 						</label>
 						{#if tax === 'vat'}
-							<label
-								>Steuersatz (%) <input
-									name="vatRate"
-									bind:value={vatRate}
-									inputmode="decimal"
-								/></label
-							>
+							<label>
+								Steuersatz (%) <input name="vatRate" bind:value={vatRate} inputmode="decimal" />
+							</label>
 						{:else}
 							<input type="hidden" name="vatRate" value={vatRate} />
 						{/if}
-						<label
-							>Zahlungsziel (Tage) <input
+						<label>
+							Zahlungsziel (Tage) <input
 								type="number"
 								min="0"
 								name="dueDays"
 								defaultValue={invoice.dueDays}
-							/></label
-						>
+							/>
+						</label>
 					</div>
 					<label class="inline wide">
 						<input
@@ -429,16 +426,20 @@
 									)
 								)
 									e.preventDefault();
-							}}>Ausstellen</button
+							}}
 						>
+							Ausstellen
+						</button>
 						<button
 							class="danger"
 							formaction="?/delete"
 							formnovalidate
 							onclick={(e) => {
 								if (!confirm('Entwurf löschen?')) e.preventDefault();
-							}}>Löschen</button
+							}}
 						>
+							Löschen
+						</button>
 						<span class="muted saved" aria-live="polite">
 							{saveState === 'saved'
 								? 'Alle Änderungen gespeichert'
@@ -488,8 +489,9 @@
 						<a
 							class="button secondary"
 							href="/invoices/{invoice.id}/timesheet?download&{sheetQuery}"
-							>Stundennachweis herunterladen</a
 						>
+							Stundennachweis herunterladen
+						</a>
 					</form>
 				{/if}
 
@@ -506,9 +508,9 @@
 						</form>
 					{/if}
 					<form method="POST" action="?/duplicate">
-						<button class="secondary" title="Neuer Entwurf mit Folgezeitraum"
-							>Für Folgemonat kopieren</button
-						>
+						<button class="secondary" title="Neuer Entwurf mit Folgezeitraum">
+							Für Folgemonat kopieren
+						</button>
 					</form>
 					{#if invoice.status === 'issued'}
 						<form

@@ -104,8 +104,10 @@
 	<span
 		class="workdays"
 		class:regional={total.off.some((h) => h.regional)}
-		title={workdaysTitle(total)}>/{total.workdays}</span
+		title={workdaysTitle(total)}
 	>
+		/{total.workdays}
+	</span>
 {/snippet}
 
 {#if data.entries.length}
@@ -118,8 +120,9 @@
 				{#each weekDays as { total, days: weekList }, i (total.week)}
 					{#if i}<tr class="gap"><td colspan="5"></td></tr>{/if}
 					<tr class="week" id="kw-{total.week}">
-						<td colspan="3">KW {total.week}<span class="range">{workweek(weekList[0][0])}</span></td
-						>
+						<td colspan="3">
+							KW {total.week}<span class="range">{workweek(weekList[0][0])}</span>
+						</td>
 						<td class="num">
 							<strong>{formatTime(total.hours)}</strong>
 							{@render workdays(total)}
@@ -163,9 +166,9 @@
 									<td class="num">{formatTime(entry.hours)}</td>
 									<td class="num">
 										{#if entry.invoiceId}
-											<a class="badge paid" href="/invoices/{entry.invoiceId}"
-												>{entry.invoiceNumber}</a
-											>
+											<a class="badge paid" href="/invoices/{entry.invoiceId}">
+												{entry.invoiceNumber}
+											</a>
 										{:else if entry.billedOutside}
 											<span class="badge paid" title="Außerhalb der App abgerechnet">extern</span>
 										{/if}

@@ -348,11 +348,11 @@
 				<p class="days">
 					Weitere Tage:
 					{#each otherDays as d (d.day)}
-						<a href="?day={d.day}"
-							>{formatWeekday(d.day)}
+						<a href="?day={d.day}">
+							{formatWeekday(d.day)}
 							{formatDay(d.day)} · {d.count}
-							{d.count === 1 ? 'Vorschlag' : 'Vorschläge'} · {formatTime(d.hours)}</a
-						>
+							{d.count === 1 ? 'Vorschlag' : 'Vorschläge'} · {formatTime(d.hours)}
+						</a>
 					{/each}
 				</p>
 			{/if}
@@ -432,8 +432,10 @@
 						type="button"
 						class="secondary small"
 						title="Diese Zeit behalten: überschneidende Buchungen desselben Kunden weichen aus"
-						onclick={() => prevail(i)}>Vorrang</button
+						onclick={() => prevail(i)}
 					>
+						Vorrang
+					</button>
 				{/if}
 				<button
 					type="button"
@@ -441,16 +443,20 @@
 					title="Zeile duplizieren"
 					aria-label="Zeile duplizieren"
 					disabled={isBlank(r)}
-					onclick={() => duplicate(i)}>⧉</button
+					onclick={() => duplicate(i)}
 				>
+					⧉
+				</button>
 				<button
 					type="button"
 					class="danger small"
 					title="Zeile entfernen"
 					aria-label="Zeile entfernen"
 					disabled={isBlank(r) && i === rows.length - 1}
-					onclick={() => remove(i)}>×</button
+					onclick={() => remove(i)}
 				>
+					×
+				</button>
 			</span>
 		</div>
 	{/each}

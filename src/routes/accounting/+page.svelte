@@ -88,9 +88,9 @@
 						<td class="num" class:capped={unbilled(r) > 0}>
 							{#if r.tracked !== null}
 								{formatHours(r.tracked)}
-								{#if unbilled(r) > 0}<small title="Erfasst, aber nicht abgerechnet"
-										>+{formatHours(unbilled(r))}</small
-									>{/if}
+								{#if unbilled(r) > 0}<small title="Erfasst, aber nicht abgerechnet">
+										+{formatHours(unbilled(r))}
+									</small>{/if}
 							{/if}
 						</td>
 						<td class="num">{formatEuro(r.amount)}</td>

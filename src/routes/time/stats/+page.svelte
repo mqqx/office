@@ -102,9 +102,9 @@
 					<tbody>
 						{#each s.groups as g (g.key)}
 							<tr>
-								<td
-									>{g.clientName}{#if g.topic}<span class="muted">{` · ${g.topic}`}</span>{/if}</td
-								>
+								<td>
+									{g.clientName}{#if g.topic}<span class="muted">{` · ${g.topic}`}</span>{/if}
+								</td>
 								<td class="num">{formatTime(g.hours)}</td>
 								<td class="num">{share(g.hours, s.hours)}</td>
 							</tr>
@@ -129,10 +129,9 @@
 								<td class="nowrap">
 									<a href="/time?day={hit.day}">{formatWeekday(hit.day)} {formatDay(hit.day)}</a>
 								</td>
-								<td
-									>{hit.clientName}{#if hit.topic}<span class="muted">{` · ${hit.topic}`}</span
-										>{/if}</td
-								>
+								<td>
+									{hit.clientName}{#if hit.topic}<span class="muted">{` · ${hit.topic}`}</span>{/if}
+								</td>
 								<td>{hit.description}</td>
 								<td class="num">{formatTime(hit.hours)}</td>
 							</tr>

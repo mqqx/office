@@ -9,9 +9,9 @@
 
 <nav>
 	{#each TABS as tab (tab.href)}
-		<a href={tab.href} aria-current={page.url.pathname === tab.href ? 'page' : undefined}
-			>{tab.label}</a
-		>
+		<a href={tab.href} aria-current={page.url.pathname === tab.href ? 'page' : undefined}>
+			{tab.label}
+		</a>
 	{/each}
 </nav>
 
