@@ -308,7 +308,23 @@
 
   // Zahlung
   v(6pt)
-  block(width: 100%, fill: tint, inset: 10pt, radius: 3pt, breakable: false, {
+  // GiroCode (EPC-QR-Code): die App gibt ihn als SVG mit, die Banking-App füllt daraus die
+  // Überweisung auf das erste Konto aus. Ohne ihn, etwa von der Kommandozeile, bleibt alles wie vorher.
+  let code = inv.at("girocode", default: none)
+  let payment-code = if code != none {
+    set text(size: 7pt, fill: muted)
+    set par(justify: false)
+    block(width: 26mm, {
+      image(bytes(code.svg), width: 26mm)
+      v(-2pt)
+      align(center)[Mit der Banking-App scannen#if issuer.bank.len() > 1 [ \ (Konto #issuer.bank.first().label)]]
+    })
+  }
+
+  block(width: 100%, fill: tint, inset: 10pt, radius: 3pt, breakable: false, grid(
+    columns: if code != none { (1fr, auto) } else { (1fr,) },
+    column-gutter: 14pt,
+    {
     let banks = issuer.bank
     par[Bitte überweisen Sie den Gesamtbetrag von *#money(gross, currency)* bis zum *#date(due)* #if banks.len() == 1 [auf folgendes Konto:] else [auf eines der folgenden Konten:]]
     // Zwei Konten pro Zeile, damit auch lange IBANs bei drei oder vier Konten nicht umbrechen
@@ -331,7 +347,9 @@
     label[Verwendungszweck]
     linebreak()
     text(weight: "semibold", reference)
-  })
+    },
+    ..if code != none { (payment-code,) },
+  ))
 
   v(14pt)
   [Vielen Dank für die gute Zusammenarbeit.]

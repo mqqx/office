@@ -425,3 +425,20 @@ into the download's URL and is not saved; nothing that was sent changes.
 The invoice's own PDF stays the one stored at issuing, with no such choice. Rejected: setting it
 again with another footer, which would put a second, slightly different PDF of the same invoice
 number into circulation once the template has changed since, while the archive keeps the original.
+
+## 2026-11-25 · Invoices
+
+### <a id="d36"></a>D36 — The payment box carries a GiroCode for the first account
+
+Clients typed IBAN, amount and Verwendungszweck off the PDF by hand. The payment box now shows an
+EPC QR code (EPC069-12 v3.1, version 002, UTF-8, error correction M) that banking apps turn into a
+filled-in SEPA transfer: the gross, the invoice's Verwendungszweck and the first account the invoice
+lists. A code holds one IBAN only, so with several accounts it pays into the first, the preferred
+one, and its caption names that account; the others stay listed for typing by hand. The
+Verwendungszweck uses a plain hyphen in the code, since not every bank's character set has the en
+dash the PDF prints. Nothing to pay, no code; the separate timesheet never has one.
+
+The app encodes the code (with `uqr`, no dependencies of its own) and hands it to Typst as an SVG
+in the PDF data, so an issued invoice's snapshot keeps what its code said and the command line
+template works unchanged without it. Rejected: one code per account, which makes the box tall and
+busy for a choice clients rarely make; and a Typst QR package, which would have to be vendored.

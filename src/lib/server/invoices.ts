@@ -1,4 +1,5 @@
 import { selectBanks, type BankSelection } from '#lib/banks.ts';
+import { girocode, qrSvg } from '#lib/epc.ts';
 import { footerLine, showsInFooter, type FooterSelection } from '#lib/footer.ts';
 import { addDays, formatMonth, monthOf, monthPeriod, nextPeriod, today } from '#lib/days.ts';
 import {
@@ -206,15 +207,31 @@ const compact = <T extends Record<string, unknown>>(value: T) =>
 		Object.entries(value).filter(([, v]) => v !== null && v !== undefined && v !== '')
 	);
 
+/**
+ * The QR code a banking app fills a transfer from: the gross to the first account the invoice
+ * lists, with its Verwendungszweck. None when there is nothing to pay.
+ */
+function paymentCode(bank: Issuer['bank'][number] | undefined, amount: number, reference: string) {
+	const payload =
+		bank && girocode({ holder: bank.holder, iban: bank.iban, bic: bank.bic, amount, reference });
+	return payload ? { payload, svg: qrSvg(payload) } : null;
+}
+
 /** Everything the PDF shows, in the shape invoice/app.typ reads */
 export function pdfData(
 	issuer: Issuer,
 	client: Client,
 	invoice: Invoice,
 	time: TimeEntry[],
-	number: string | null
+	number: string | null,
+	{ withPaymentCode = true } = {}
 ) {
 	const hours = time.reduce((sum, e) => sum + e.hours, 0);
+	const items = resolveItems(invoice.items, hours);
+	const banks = selectBanks(issuer.bank, invoice.banks);
+	// The same Verwendungszweck the PDF prints, with a plain hyphen that every bank's
+	// character set has
+	const reference = `Kundennummer ${client.number} - Rechnungsnummer ${number ?? 'Entwurf'}`;
 	return {
 		issuer: compact({
 			name: issuer.name,
@@ -224,7 +241,7 @@ export function pdfData(
 			email: issuer.email,
 			website: issuer.website,
 			signature: issuer.signature,
-			bank: selectBanks(issuer.bank, invoice.banks),
+			bank: banks,
 			footer: footerLine(issuer, invoice.footer),
 			'page-numbers': showsInFooter(invoice.footer, 'pages')
 		}),
@@ -251,7 +268,7 @@ export function pdfData(
 					.filter(Boolean),
 				'vat-id': client.vatId
 			}),
-			items: resolveItems(invoice.items, hours).map((item) =>
+			items: items.map((item) =>
 				compact({
 					description: item.description,
 					detail: item.detail,
@@ -271,7 +288,10 @@ export function pdfData(
 								end: client.timesheetTimes ? e.end : null
 							})
 						)
-					: null
+					: null,
+			girocode: withPaymentCode
+				? paymentCode(banks[0], totals(items, invoice.tax, invoice.vatRate).gross, reference)
+				: null
 		})
 	};
 }
@@ -308,7 +328,8 @@ export function timesheetPdfData(db: Db, invoice: Invoice, times?: boolean) {
 		client,
 		{ ...invoice, attachTimesheet: true },
 		timesheetTime(db, invoice),
-		invoice.status === 'draft' ? null : invoice.number
+		invoice.status === 'draft' ? null : invoice.number,
+		{ withPaymentCode: false }
 	);
 	return { kind: 'timesheet', ...data };
 }

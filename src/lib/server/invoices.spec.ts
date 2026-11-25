@@ -319,6 +319,52 @@ describe('bank accounts', () => {
 	});
 });
 
+describe('girocode', () => {
+	type Data = { invoice: { girocode?: { payload: string; svg: string } } };
+	const lines = (data: unknown) => (data as Data).invoice.girocode!.payload.split('\n');
+
+	it('shouldAskForTheGrossToTheFirstAccount_whenIssued', async () => {
+		addTime(db, { clientId, day: '2026-10-02', hours: 7.75, description: 'API' });
+
+		await issue(db, octoberDraft(), render);
+
+		const [, , , , bic, holder, iban, amount, , , reference] = lines(rendered[0]);
+		expect([bic, holder, iban, amount]).toEqual(['X', 'Example Dev LLC', 'BE000000', 'EUR465.00']);
+		expect(reference).toBe('Kundennummer 10001 - Rechnungsnummer 900001');
+		expect((rendered[0] as Data).invoice.girocode!.svg).toMatch(/^<svg /);
+	});
+
+	it('shouldIncludeVat_whenInvoiceChargesIt', () => {
+		addTime(db, { clientId, day: '2026-10-02', hours: 10, description: 'API' });
+		const id = octoberDraft();
+		updateDraft(db, id, { ...getInvoice(db, id)!, tax: 'vat', vatRate: 19 });
+
+		expect(lines(draftPdfData(db, getInvoice(db, id)!))[7]).toBe('EUR714.00');
+	});
+
+	it('shouldUseTheFirstChosenAccount_whenInvoiceListsOnlySome', () => {
+		addTime(db, { clientId, day: '2026-10-02', hours: 1, description: 'API' });
+		const id = octoberDraft();
+		updateDraft(db, id, { ...getInvoice(db, id)!, banks: ['DE000000'] });
+
+		expect(lines(draftPdfData(db, getInvoice(db, id)!))[6]).toBe('DE000000');
+	});
+
+	it('shouldLeaveTheCodeOut_whenThereIsNothingToPay', () => {
+		const data = draftPdfData(db, getInvoice(db, octoberDraft())!) as Data;
+
+		expect(data.invoice.girocode).toBeUndefined();
+	});
+
+	it('shouldLeaveTheCodeOut_ofTheTimesheet', () => {
+		addTime(db, { clientId, day: '2026-10-02', hours: 1, description: 'API' });
+
+		const data = timesheetPdfData(db, getInvoice(db, octoberDraft())!) as unknown as Data;
+
+		expect(data.invoice.girocode).toBeUndefined();
+	});
+});
+
 describe('day editor', () => {
 	it('shouldReplaceOnlyUnbilledEntries_whenDayIsSaved', async () => {
 		addTime(db, { clientId, day: '2026-10-02', hours: 4, description: 'API' });
