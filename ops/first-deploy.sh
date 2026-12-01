@@ -47,7 +47,8 @@ else
 fi
 
 echo "== release $VERSION"
-ops/release.sh "$VERSION"
+# The only time the local env file goes to the host; later releases leave the host's alone
+ops/release.sh "$VERSION" --push-env
 
 echo "== offsite backup"
 # Same key handling as release.sh: the VPS only knows the "ssh hetzner cloud" key
