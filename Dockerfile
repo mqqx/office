@@ -11,7 +11,7 @@ ARG APP_REVISION=
 RUN npm run build && npm prune --omit=dev
 
 # Typst sets the PDFs: the official static musl build, pinned and checked by its hash
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS typst
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS typst
 ARG TARGETARCH
 ARG TYPST_VERSION=0.15.1
 RUN case "$TARGETARCH" in \
