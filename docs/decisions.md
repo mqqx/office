@@ -442,3 +442,31 @@ The app encodes the code (with `uqr`, no dependencies of its own) and hands it t
 in the PDF data, so an issued invoice's snapshot keeps what its code said and the command line
 template works unchanged without it. Rejected: one code per account, which makes the box tall and
 busy for a choice clients rarely make; and a Typst QR package, which would have to be vendored.
+
+## 2026-12-23 · Invoices
+
+### <a id="d37"></a>D37 — Issued invoices are ZUGFeRD, and download as XRechnung too
+
+Both formats carry the same EN 16931 invoice as CII XML, so one function writes both
+(`src/lib/server/einvoice.ts`): ZUGFeRD embeds it in the PDF a client gets anyway, XRechnung is the
+XML alone with a contact and electronic addresses on top. The structured invoice is frozen in the
+snapshot at issuing. An XRechnung is written from it on download, with contact, email and buyer
+reference as they are today, since a client often names its Leitweg-ID only when it asks for one.
+
+Missing details never stop an invoice: it is then issued as a plain PDF, as before, and the draft
+names what is missing beforehand. Such an invoice stays without e-invoice, like all issued before.
+Text the font cannot print, such as an emoji in a time entry, does stop a ZUGFeRD one, because
+PDF/A forbids it; the message names the character.
+
+Typst attaches the XML and writes PDF/A-3 but cannot write the metadata that marks a PDF as ZUGFeRD,
+so `markAsZugferd` appends it as an incremental update. It throws when a Typst update changes how
+the PDF is written, and the tests render through the real Typst, so that shows up before a release.
+After changing the XML, validate a PDF with
+[Mustang](https://github.com/ZUGFeRD/mustangproject) and an XRechnung with the
+[KoSIT validator](https://github.com/itplr-kosit/validator); both need Java, so they are not part
+of the checks. Rejected: an npm library for the XML or the PDF, a large dependency for one template.
+
+A client's postcode and town are fields of their own now; the migration split those ending in a
+German one. The sender keeps its printed address as free text next to the separate fields, since a
+US address does not print as "postcode town". Not covered: cancelling writes no corrective e-invoice,
+and an XRechnung does not include the timesheet.

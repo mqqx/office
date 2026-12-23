@@ -28,6 +28,10 @@ SvelteKit + SQLite (`node:sqlite`), hinter Cloudflare Access, gebaut wie `../tra
   Den Tätigkeitsnachweis einer ausgestellten Rechnung gibt es auch mit anderer Fußzeile und mit
   oder ohne Uhrzeiten, nur für den Download ([D35](docs/decisions.md#d35)).
 
+- **E-Rechnung:** Jede ausgestellte Rechnung ist ein ZUGFeRD-PDF (Profil EN 16931) und lässt sich
+  zusätzlich als XRechnung herunterladen. Fehlt eine Angabe dafür, nennt die Rechnung sie; ohne sie
+  wird ein gewöhnliches PDF ausgestellt ([D37](docs/decisions.md#d37)).
+
 - **Für wealth:** offene Rechnungen und noch nicht abgerechnete Stunden als JSON unter
   `/api/receivables`, nur über das Docker-Netz des Hosts und mit `RECEIVABLES_TOKEN`
   ([D33](docs/decisions.md#d33)).

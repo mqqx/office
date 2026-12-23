@@ -16,22 +16,26 @@ import {
 	issue,
 	markPaid,
 	MissingIssuer,
+	missingToExport,
 	NotADraft,
 	timesheetTime,
 	updateDraft,
 	type DraftInput
 } from '#lib/server/invoices.ts';
-import { renderPdf } from '#lib/server/pdf.ts';
+import { renderPdf, UnprintableText } from '#lib/server/pdf.ts';
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ params }) => {
 	const invoice = getInvoice(db(), Number(params.id));
 	if (!invoice) error(404, 'Rechnung nicht gefunden');
+	const issuer = getIssuer(db());
 	return {
 		invoice,
+		issuer,
 		client: getClient(db(), invoice.clientId)!,
-		banks: getIssuer(db())?.bank ?? [],
+		banks: issuer?.bank ?? [],
+		missingForXrechnung: missingToExport(db(), invoice),
 		footer: footerOptions(),
 		time: invoice.status === 'draft' ? invoiceTime(db(), invoice) : [],
 		hasTimesheet: timesheetTime(db(), invoice).length > 0,
@@ -135,6 +139,8 @@ export const actions: Actions = {
 		} catch (e) {
 			if (e instanceof MissingIssuer)
 				return fail(409, { problem: 'Zuerst die Absenderdaten in den Einstellungen eintragen.' });
+			if (e instanceof UnprintableText)
+				return fail(400, { problem: `Die Schrift der Rechnung hat kein „${e.message}“.` });
 			throw e;
 		}
 		return { issued: true };

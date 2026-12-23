@@ -1,4 +1,5 @@
 import { duplicateIban } from '#lib/banks.ts';
+import { isCountry } from '#lib/countries.ts';
 import { db } from '#lib/server/app.ts';
 import { optionalText, text } from '#lib/server/forms.ts';
 import {
@@ -21,6 +22,7 @@ export const actions: Actions = {
 		const form = await request.formData();
 		const name = text(form, 'name');
 		const taxId = text(form, 'taxId');
+		const country = text(form, 'country');
 		const nextNumber = text(form, 'nextNumber');
 		if (!name || !taxId) return fail(400, { problem: 'Name und Steuer-ID sind Pflicht.' });
 		if (!/^\d+$/.test(nextNumber))
@@ -49,7 +51,12 @@ export const actions: Actions = {
 			email: optionalText(form, 'email') ?? undefined,
 			website: optionalText(form, 'website') ?? undefined,
 			signature: optionalText(form, 'signature') ?? undefined,
-			bank
+			bank,
+			street: optionalText(form, 'street') ?? undefined,
+			postcode: optionalText(form, 'postcode') ?? undefined,
+			city: optionalText(form, 'city') ?? undefined,
+			country: isCountry(country) ? country : undefined,
+			phone: optionalText(form, 'phone') ?? undefined
 		});
 		setNextNumber(db(), nextNumber);
 		return { saved: true };

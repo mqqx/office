@@ -11,7 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
  * it the next number, freezes everything the PDF shows into `snapshot` and keeps the PDF
  * itself, so later edits to the client or the settings never change an issued invoice.
  */
-const MIGRATIONS = [
+const MIGRATIONS: (string | ((db: DatabaseSync) => void))[] = [
 	`
 	CREATE TABLE setting (
 		key TEXT PRIMARY KEY,
@@ -131,7 +131,24 @@ const MIGRATIONS = [
 	// Which sender details an invoice's footer shows, as a JSON list; NULL shows them all
 	`
 	ALTER TABLE invoice ADD COLUMN footer TEXT;
-	`
+	`,
+	// Postcode and town apart from the address lines above them, and where an XRechnung goes:
+	// e-invoices want each on its own. An address not ending in a German one stays as it is.
+	(db) => {
+		db.exec(`
+		ALTER TABLE client ADD COLUMN postcode TEXT;
+		ALTER TABLE client ADD COLUMN city TEXT;
+		ALTER TABLE client ADD COLUMN country TEXT NOT NULL DEFAULT 'DE';
+		ALTER TABLE client ADD COLUMN email TEXT;
+		ALTER TABLE client ADD COLUMN buyer_reference TEXT;
+		`);
+		const split = db.prepare('UPDATE client SET address = ?, postcode = ?, city = ? WHERE id = ?');
+		const clients = db.prepare('SELECT id, address FROM client').all();
+		for (const { id, address } of clients as { id: number; address: string }[]) {
+			const parts = /^(.*\S)\s*\n\s*(\d{5}) +(\S.*?)\s*$/s.exec(address);
+			if (parts && !parts[3].includes('\n')) split.run(parts[1], parts[2], parts[3], id);
+		}
+	}
 ];
 
 export type Db = DatabaseSync;
@@ -139,16 +156,19 @@ export type Db = DatabaseSync;
 export function openDb(path: string): Db {
 	const db = new DatabaseSync(path);
 	db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
-	migrate(db);
+	migrateTo(db, MIGRATIONS.length);
 	return db;
 }
 
-function migrate(db: Db) {
+/** Brings the schema up to the given version; tests stop earlier to migrate old data */
+export function migrateTo(db: Db, target: number) {
 	const { user_version } = db.prepare('PRAGMA user_version').get() as { user_version: number };
-	for (let version = user_version; version < MIGRATIONS.length; version++) {
+	for (let version = user_version; version < target; version++) {
 		db.exec('BEGIN');
 		try {
-			db.exec(MIGRATIONS[version]);
+			const migration = MIGRATIONS[version];
+			if (typeof migration === 'string') db.exec(migration);
+			else migration(db);
 			db.exec(`PRAGMA user_version = ${version + 1}`);
 			db.exec('COMMIT');
 		} catch (e) {

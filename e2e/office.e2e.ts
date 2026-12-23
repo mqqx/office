@@ -16,7 +16,9 @@ test('saves the sender', async ({ page }) => {
 test('adds a client', async ({ page }) => {
 	await page.goto('/clients/new');
 	await page.locator('input[name=name]').fill('Acme Testing GmbH');
-	await page.locator('textarea[name=address]').fill('Teststraße 1\n00000 Musterstadt');
+	await page.locator('textarea[name=address]').fill('Teststraße 1');
+	await page.locator('input[name=postcode]').fill('00000');
+	await page.locator('input[name=city]').fill('Musterstadt');
 	await page.locator('input[name=hourlyRate]').fill('100');
 	await page.getByRole('button', { name: 'Speichern' }).click();
 	await expect(page).toHaveURL(/\/clients$/);
@@ -27,7 +29,9 @@ test('orders the day by time and marks overlaps', async ({ page }) => {
 	// A second client, for an overlap across clients
 	await page.goto('/clients/new');
 	await page.locator('input[name=name]').fill('Globex Testing GmbH');
-	await page.locator('textarea[name=address]').fill('Testweg 2\n00000 Musterstadt');
+	await page.locator('textarea[name=address]').fill('Testweg 2');
+	await page.locator('input[name=postcode]').fill('00000');
+	await page.locator('input[name=city]').fill('Musterstadt');
 	await page.getByRole('button', { name: 'Speichern' }).click();
 	await expect(page).toHaveURL(/\/clients$/);
 
@@ -218,6 +222,66 @@ test("downloads an issued invoice's timesheet with a footer and times of its own
 
 	await page.reload();
 	await expect(page.getByRole('checkbox', { name: /Seitenzahlen/ })).toBeChecked();
+});
+
+test('issues a ZUGFeRD PDF and an XRechnung once their details are filled in', async ({ page }) => {
+	await page.goto('/invoices');
+	await page.locator('select[name=clientId]').selectOption({ label: 'Acme Testing GmbH' });
+	await page.getByRole('button', { name: 'Neue Rechnung' }).click();
+	await expect(page).toHaveURL(/\/invoices\/\d+$/);
+	const invoice = page.url();
+	await expect(page.getByText('Für ZUGFeRD fehlt:')).toHaveText(
+		'Für ZUGFeRD fehlt: Einstellungen (Straße, PLZ, Ort, Land, Bankverbindung) · Kunde (USt-IdNr.)'
+	);
+
+	await page.goto('/settings');
+	await page.locator('input[name=street]').fill('1 Example Street');
+	await page.locator('input[name=postcode]').fill('00000');
+	await page.locator('input[name=city]').fill('Example City');
+	await page.locator('select[name=country]').selectOption('US');
+	await page.locator('input[name=email]').fill('billing@example.com');
+	await page.locator('input[name="bank0.holder"]').fill('Example Dev LLC');
+	await page.locator('input[name="bank0.iban"]').fill('BE68 5390 0754 7034');
+	await page.getByRole('button', { name: 'Speichern' }).click();
+	await expect(page.getByText('Gespeichert.')).toBeVisible();
+	const openClient = async () => {
+		await page.goto('/clients');
+		await page.getByRole('link', { name: 'Acme Testing GmbH' }).click();
+	};
+	await openClient();
+	await page.locator('input[name=vatId]').fill('DE111111111');
+	await page.getByRole('button', { name: 'Speichern' }).click();
+	await expect(page).toHaveURL(/\/clients$/);
+
+	await page.goto(invoice);
+	await expect(page.getByText('Für ZUGFeRD fehlt:')).toHaveCount(0);
+	await page.getByRole('button', { name: '+ Position' }).click();
+	await page.getByLabel('Beschreibung').last().fill('Betrieb und Support');
+	await page.getByLabel('Preis (€)').last().fill('210');
+	page.once('dialog', (dialog) => dialog.accept());
+	await page.getByRole('button', { name: 'Ausstellen' }).click();
+	await expect(page.getByText('Ausgestellt.')).toBeVisible();
+	const pdf = await (await page.request.get(`${invoice}/pdf`)).body();
+	expect(pdf.toString('latin1')).toContain('<fx:DocumentFileName>factur-x.xml');
+
+	await expect(page.getByText('Für XRechnung fehlt:')).toHaveText(
+		'Für XRechnung fehlt: Einstellungen (Telefon) · Kunde (E-Mail)'
+	);
+	await page.goto('/settings');
+	await page.locator('input[name=phone]').fill('+1 555 0100');
+	await page.getByRole('button', { name: 'Speichern' }).click();
+	await expect(page.getByText('Gespeichert.')).toBeVisible();
+	await openClient();
+	await page.locator('input[name=email]').fill('rechnung@example.com');
+	await page.getByRole('button', { name: 'Speichern' }).click();
+	await expect(page).toHaveURL(/\/clients$/);
+
+	await page.goto(invoice);
+	const started = page.waitForEvent('download');
+	await page.getByRole('link', { name: 'XRechnung herunterladen' }).click();
+	expect((await started).suggestedFilename()).toMatch(/^XRechnung-\d+\.xml$/);
+	const xml = await (await page.request.get(`${invoice}/xrechnung`)).text();
+	expect(xml).toContain('Betrieb und Support');
 });
 
 test('opens every page', async ({ page }) => {

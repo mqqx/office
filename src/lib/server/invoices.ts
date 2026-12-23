@@ -11,8 +11,10 @@ import {
 	type Status,
 	type Tax
 } from '#lib/invoice.ts';
-import { getClient, type Client } from './clients.ts';
+import { missingForXrechnung, missingForZugferd } from '#lib/einvoice.ts';
+import { addressLines, getClient, printedAddress, type Client } from './clients.ts';
 import type { Db } from './db.ts';
+import { toCii, type EInvoice } from './einvoice.ts';
 import { getIssuer, getNextNumber, setNextNumber, type Issuer } from './settings.ts';
 import { timeForInvoice, type TimeEntry } from './time.ts';
 
@@ -217,6 +219,10 @@ function paymentCode(bank: Issuer['bank'][number] | undefined, amount: number, r
 	return payload ? { payload, svg: qrSvg(payload) } : null;
 }
 
+/** The Verwendungszweck, with a plain hyphen that every bank's character set has */
+const paymentReference = (client: Client, number: string) =>
+	`Kundennummer ${client.number} - Rechnungsnummer ${number}`;
+
 /** Everything the PDF shows, in the shape invoice/app.typ reads */
 export function pdfData(
 	issuer: Issuer,
@@ -229,9 +235,7 @@ export function pdfData(
 	const hours = time.reduce((sum, e) => sum + e.hours, 0);
 	const items = resolveItems(invoice.items, hours);
 	const banks = selectBanks(issuer.bank, invoice.banks);
-	// The same Verwendungszweck the PDF prints, with a plain hyphen that every bank's
-	// character set has
-	const reference = `Kundennummer ${client.number} - Rechnungsnummer ${number ?? 'Entwurf'}`;
+	const reference = paymentReference(client, number ?? 'Entwurf');
 	return {
 		issuer: compact({
 			name: issuer.name,
@@ -262,10 +266,7 @@ export function pdfData(
 			client: compact({
 				number: client.number,
 				name: client.name,
-				address: client.address
-					.split('\n')
-					.map((l) => l.trim())
-					.filter(Boolean),
+				address: printedAddress(client),
 				'vat-id': client.vatId
 			}),
 			items: items.map((item) =>
@@ -293,6 +294,50 @@ export function pdfData(
 				? paymentCode(banks[0], totals(items, invoice.tax, invoice.vatRate).gross, reference)
 				: null
 		})
+	};
+}
+
+/** The invoice as an e-invoice carries it; null while details for a valid one are missing */
+function einvoice(
+	issuer: Issuer,
+	client: Client,
+	invoice: Invoice,
+	time: TimeEntry[],
+	number: string
+): EInvoice | null {
+	if (missingForZugferd(issuer, client, invoice.tax).length) return null;
+	const hours = time.reduce((sum, e) => sum + e.hours, 0);
+	return {
+		number,
+		date: invoice.date,
+		dueDate: dueDate(invoice),
+		period:
+			invoice.periodFrom && invoice.periodTo
+				? { from: invoice.periodFrom, to: invoice.periodTo }
+				: null,
+		note: invoice.note,
+		tax: invoice.tax,
+		vatRate: invoice.vatRate,
+		reference: paymentReference(client, number),
+		items: resolveItems(invoice.items, hours),
+		seller: {
+			name: issuer.name,
+			address: [issuer.street!],
+			postcode: issuer.postcode!,
+			city: issuer.city!,
+			country: issuer.country!,
+			taxId: issuer.taxId
+		},
+		buyer: {
+			name: client.name,
+			address: addressLines(client.address),
+			postcode: client.postcode!,
+			city: client.city!,
+			country: client.country,
+			number: client.number,
+			vatId: client.vatId
+		},
+		banks: selectBanks(issuer.bank, invoice.banks)
 	};
 }
 
@@ -341,7 +386,7 @@ export function timesheetPdfData(db: Db, invoice: Invoice, times?: boolean) {
 export async function issue(
 	db: Db,
 	id: number,
-	render: (data: unknown) => Promise<Uint8Array>
+	render: (data: object) => Promise<Uint8Array>
 ): Promise<string> {
 	const invoice = getInvoice(db, id);
 	if (!invoice || invoice.status !== 'draft') throw new NotADraft();
@@ -350,7 +395,11 @@ export async function issue(
 	const client = getClient(db, invoice.clientId)!;
 	const time = invoiceTime(db, invoice);
 	const number = getNextNumber(db);
-	const data = pdfData(issuer, client, invoice, time, number);
+	const structured = einvoice(issuer, client, invoice, time, number);
+	const data = {
+		...pdfData(issuer, client, invoice, time, number),
+		...(structured && { einvoice: structured, zugferd: toCii(structured) })
+	};
 	const pdf = await render(data);
 	const { net, gross } = invoice;
 
@@ -380,6 +429,41 @@ export function issuedPdf(db: Db, id: number): Uint8Array | null {
 	const row = db.prepare('SELECT pdf FROM invoice WHERE id = ? AND pdf IS NOT NULL').get(id) as
 		{ pdf: Uint8Array } | undefined;
 	return row?.pdf ?? null;
+}
+
+/** The invoice as issued, in e-invoice terms; null when it was issued as a plain PDF */
+function issuedEinvoice(db: Db, id: number): EInvoice | null {
+	const row = db
+		.prepare("SELECT snapshot ->> '$.einvoice' AS einvoice FROM invoice WHERE id = ?")
+		.get(id) as { einvoice: string | null } | undefined;
+	return row?.einvoice ? JSON.parse(row.einvoice) : null;
+}
+
+/** What an issued invoice still needs to be downloaded as XRechnung; null when it cannot be one */
+export function missingToExport(db: Db, invoice: Invoice) {
+	const issuer = getIssuer(db);
+	if (!issuer || !issuedEinvoice(db, invoice.id)) return null;
+	return missingForXrechnung(issuer, getClient(db, invoice.clientId)!);
+}
+
+/**
+ * An issued invoice as XRechnung. What it bills is what was issued; whom to ask and where it goes
+ * come from today's settings and client, as a client often names its Leitweg-ID only afterwards.
+ */
+export function xrechnung(db: Db, invoice: Invoice): string | null {
+	const issued = issuedEinvoice(db, invoice.id);
+	if (!issued || missingToExport(db, invoice)?.length !== 0) return null;
+	const issuer = getIssuer(db)!;
+	const client = getClient(db, invoice.clientId)!;
+	return toCii(issued, {
+		contact: {
+			name: issuer.signature ?? issuer.name,
+			phone: issuer.phone!,
+			email: issuer.email!
+		},
+		buyerEmail: client.email!,
+		buyerReference: client.buyerReference ?? client.number
+	});
 }
 
 export function markPaid(db: Db, id: number, day: string | null) {

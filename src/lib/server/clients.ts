@@ -1,4 +1,5 @@
 import type { BankSelection } from '#lib/banks.ts';
+import { countryName } from '#lib/countries.ts';
 import type { Tax } from '#lib/invoice.ts';
 import type { Db } from './db.ts';
 
@@ -6,8 +7,15 @@ export interface Client {
 	id: number;
 	number: string;
 	name: string;
-	/** Lines below the name, one per line */
+	/** Lines between name and town, one per line */
 	address: string;
+	/** Null where the address from before these fields could not be split */
+	postcode: string | null;
+	city: string | null;
+	country: string;
+	/** Where an XRechnung goes, and what the client files it under, e.g. a Leitweg-ID */
+	email: string | null;
+	buyerReference: string | null;
 	vatId: string | null;
 	hourlyRate: number | null;
 	tax: Tax;
@@ -22,14 +30,15 @@ export interface Client {
 	timesheetTimes: boolean;
 }
 
-export type ClientInput = Omit<Client, 'id' | 'archived' | 'repos' | 'timesheetTimes'> & {
-	repos?: string;
-	timesheetTimes?: boolean;
-};
+type Optional =
+	'repos' | 'timesheetTimes' | 'postcode' | 'city' | 'country' | 'email' | 'buyerReference';
+export type ClientInput = Omit<Client, 'id' | 'archived' | Optional> &
+	Partial<Pick<Client, Optional>>;
 
 const COLUMNS = `id, number, name, address, vat_id AS vatId, hourly_rate AS hourlyRate, tax,
 	vat_rate AS vatRate, due_days AS dueDays, banks, archived, repos,
-	timesheet_times AS timesheetTimes`;
+	timesheet_times AS timesheetTimes, postcode, city, country, email,
+	buyer_reference AS buyerReference`;
 
 const toClient = (row: Record<string, unknown>) =>
 	({
@@ -53,6 +62,21 @@ export function getClient(db: Db, id: number): Client | null {
 	return row ? toClient(row) : null;
 }
 
+export const addressLines = (address: string) =>
+	address
+		.split('\n')
+		.map((line) => line.trim())
+		.filter(Boolean);
+
+/** The address below the name as an invoice prints it; the country only abroad */
+export const printedAddress = (
+	client: Pick<Client, 'address' | 'postcode' | 'city' | 'country'>
+): string[] => [
+	...addressLines(client.address),
+	...(client.city ? [[client.postcode, client.city].filter(Boolean).join(' ')] : []),
+	...(client.city && client.country !== 'DE' ? [countryName(client.country)] : [])
+];
+
 /** One more than the highest numeric client number, so new clients continue the series */
 export function suggestClientNumber(db: Db): string {
 	const { max } = db
@@ -65,8 +89,8 @@ export function createClient(db: Db, input: ClientInput): number {
 	const { lastInsertRowid } = db
 		.prepare(
 			`INSERT INTO client (number, name, address, vat_id, hourly_rate, tax, vat_rate, due_days, banks,
-				repos, timesheet_times)
-			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+				repos, timesheet_times, postcode, city, country, email, buyer_reference)
+			 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 		)
 		.run(
 			input.number,
@@ -79,7 +103,12 @@ export function createClient(db: Db, input: ClientInput): number {
 			input.dueDays,
 			input.banks && JSON.stringify(input.banks),
 			input.repos ?? '',
-			input.timesheetTimes ? 1 : 0
+			input.timesheetTimes ? 1 : 0,
+			input.postcode ?? null,
+			input.city ?? null,
+			input.country ?? 'DE',
+			input.email ?? null,
+			input.buyerReference ?? null
 		);
 	return Number(lastInsertRowid);
 }
@@ -87,7 +116,8 @@ export function createClient(db: Db, input: ClientInput): number {
 export function updateClient(db: Db, id: number, input: ClientInput & { archived: boolean }) {
 	db.prepare(
 		`UPDATE client SET number = ?, name = ?, address = ?, vat_id = ?, hourly_rate = ?, tax = ?,
-			vat_rate = ?, due_days = ?, banks = ?, repos = ?, timesheet_times = ?, archived = ? WHERE id = ?`
+			vat_rate = ?, due_days = ?, banks = ?, repos = ?, timesheet_times = ?, archived = ?,
+			postcode = ?, city = ?, country = ?, email = ?, buyer_reference = ? WHERE id = ?`
 	).run(
 		input.number,
 		input.name,
@@ -101,6 +131,11 @@ export function updateClient(db: Db, id: number, input: ClientInput & { archived
 		input.repos ?? '',
 		input.timesheetTimes ? 1 : 0,
 		input.archived ? 1 : 0,
+		input.postcode ?? null,
+		input.city ?? null,
+		input.country ?? 'DE',
+		input.email ?? null,
+		input.buyerReference ?? null,
 		id
 	);
 }

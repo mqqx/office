@@ -1,3 +1,4 @@
+import { isCountry } from '#lib/countries.ts';
 import { isTax } from '#lib/invoice.ts';
 import { db } from '#lib/server/app.ts';
 import {
@@ -35,10 +36,16 @@ export const actions: Actions = {
 	save: async ({ params, request }) => {
 		const form = await request.formData();
 		const tax = text(form, 'tax');
+		const country = text(form, 'country');
 		const input: ClientInput = {
 			number: text(form, 'number'),
 			name: text(form, 'name'),
 			address: text(form, 'address'),
+			postcode: optionalText(form, 'postcode'),
+			city: optionalText(form, 'city'),
+			country: isCountry(country) ? country : 'DE',
+			email: optionalText(form, 'email'),
+			buyerReference: optionalText(form, 'buyerReference'),
 			vatId: optionalText(form, 'vatId'),
 			hourlyRate: amount(form, 'hourlyRate'),
 			tax: isTax(tax) ? tax : 'reverse-charge',
@@ -50,8 +57,8 @@ export const actions: Actions = {
 		};
 		if (input.banks?.length === 0)
 			return fail(400, { problem: 'Mindestens eine Bankverbindung auswählen.' });
-		if (!input.number || !input.name || !input.address)
-			return fail(400, { problem: 'Kundennummer, Name und Anschrift sind Pflicht.' });
+		if (!input.number || !input.name || !input.address || !input.postcode || !input.city)
+			return fail(400, { problem: 'Kundennummer, Name, Anschrift, PLZ und Ort sind Pflicht.' });
 		try {
 			if (params.id === 'new') createClient(db(), input);
 			else updateClient(db(), Number(params.id), { ...input, archived: form.has('archived') });

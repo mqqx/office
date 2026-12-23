@@ -18,6 +18,12 @@ export interface Issuer {
 	website?: string;
 	signature?: string;
 	bank: Bank[];
+	/** The address in parts and a phone number, as e-invoices want them; `address` is what prints */
+	street?: string;
+	postcode?: string;
+	city?: string;
+	country?: string;
+	phone?: string;
 }
 
 function get(db: Db, key: string): string | undefined {

@@ -4,8 +4,10 @@
 	import { untrack } from 'svelte';
 	import BankChoice from '#lib/components/BankChoice.svelte';
 	import FooterChoice from '#lib/components/FooterChoice.svelte';
+	import MissingDetails from '#lib/components/MissingDetails.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import { formatDay, formatMonth, monthOf } from '#lib/days.ts';
+	import { missingForZugferd } from '#lib/einvoice.ts';
 	import {
 		FOOTER_FIELDS,
 		footerParam,
@@ -206,6 +208,7 @@
 	const titleHint = $derived(
 		invoice.periodFrom ? `Rechnung ${formatMonth(monthOf(invoice.periodFrom))}` : 'Rechnung'
 	);
+	const missing = $derived(data.issuer ? missingForZugferd(data.issuer, data.client, tax) : []);
 	const overdue = $derived(invoice.status === 'issued' && data.due < data.today);
 	const keep = () => {
 		// Issuing or deleting saves the form itself; a waiting autosave would only race it
@@ -414,6 +417,9 @@
 						</p>
 					{/if}
 
+					{#if missing.length}
+						<MissingDetails format="ZUGFeRD" {missing} clientId={data.client.id} />
+					{/if}
 					{#if problem ?? form?.problem}<p class="error">{problem ?? form?.problem}</p>{/if}
 					<div class="actions">
 						<button
@@ -495,8 +501,20 @@
 					</form>
 				{/if}
 
+				{#if data.missingForXrechnung?.length}
+					<MissingDetails
+						format="XRechnung"
+						missing={data.missingForXrechnung}
+						clientId={data.client.id}
+					/>
+				{/if}
 				<div class="actions">
 					<a class="button" href="/invoices/{invoice.id}/pdf?download">PDF herunterladen</a>
+					{#if data.missingForXrechnung?.length === 0}
+						<a class="button secondary" href="/invoices/{invoice.id}/xrechnung">
+							XRechnung herunterladen
+						</a>
+					{/if}
 					{#if invoice.status === 'issued'}
 						<form method="POST" action="?/paid" class="paid" use:enhance>
 							<input type="date" name="paidOn" value={data.today} aria-label="Bezahlt am" />

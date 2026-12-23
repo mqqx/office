@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import BankChoice from '#lib/components/BankChoice.svelte';
+	import { COUNTRIES } from '#lib/countries.ts';
 	import { formatDay } from '#lib/days.ts';
 	import { formatEuro } from '#lib/money.ts';
 	import { TAX_LABELS, TAXES } from '#lib/invoice.ts';
@@ -21,9 +22,34 @@
 		<label>USt-IdNr. <input name="vatId" value={client?.vatId ?? ''} placeholder="DE…" /></label>
 	</div>
 	<label class="address">
-		Anschrift (ohne Name, eine Zeile pro Zeile)
-		<textarea name="address" rows="3" required>{client?.address ?? ''}</textarea>
+		Anschrift (ohne Name und Ort, Straße als letzte Zeile)
+		<textarea name="address" rows="2" required>{client?.address ?? ''}</textarea>
 	</label>
+	<div class="fields address">
+		<label>PLZ <input name="postcode" value={client?.postcode ?? ''} required /></label>
+		<label>Ort <input name="city" value={client?.city ?? ''} required /></label>
+		<label>
+			Land
+			<select name="country">
+				{#each COUNTRIES as { code, name } (code)}
+					<option value={code} selected={(client?.country ?? 'DE') === code}>{name}</option>
+				{/each}
+			</select>
+		</label>
+	</div>
+
+	<h2>XRechnung</h2>
+	<div class="fields">
+		<label>E-Mail <input name="email" type="email" value={client?.email ?? ''} /></label>
+		<label>
+			Leitweg-ID oder Referenz
+			<input
+				name="buyerReference"
+				value={client?.buyerReference ?? ''}
+				placeholder="Kundennummer"
+			/>
+		</label>
+	</div>
 
 	<h2>Abrechnung</h2>
 	<div class="fields">

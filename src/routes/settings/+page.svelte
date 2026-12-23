@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { COUNTRIES } from '#lib/countries.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -34,6 +35,26 @@
 		Anschrift (eine Zeile pro Zeile)
 		<textarea name="address" rows="4">{issuer?.address.join('\n') ?? ''}</textarea>
 	</label>
+
+	<h2>E-Rechnung</h2>
+	<p class="muted">
+		Absender in ZUGFeRD und XRechnung; auf dem PDF steht weiter die Anschrift von oben.
+	</p>
+	<div class="fields">
+		<label>Straße <input name="street" value={issuer?.street ?? ''} /></label>
+		<label>PLZ <input name="postcode" value={issuer?.postcode ?? ''} /></label>
+		<label>Ort <input name="city" value={issuer?.city ?? ''} /></label>
+		<label>
+			Land
+			<select name="country">
+				<option value="">–</option>
+				{#each COUNTRIES as { code, name } (code)}
+					<option value={code} selected={issuer?.country === code}>{name}</option>
+				{/each}
+			</select>
+		</label>
+		<label>Telefon <input name="phone" type="tel" value={issuer?.phone ?? ''} /></label>
+	</div>
 
 	{#each [0, 1, 2, 3] as i (i)}
 		<h2>{i === 0 ? 'Bankverbindung' : `${i + 1}. Bankverbindung (optional)`}</h2>
