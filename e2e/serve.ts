@@ -15,7 +15,16 @@ import { createServer as createHttpsServer } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { APP_PORT, AUDIENCE, JWKS_PORT, PORT, TOKEN_FILE, USER, RECEIVABLES_TOKEN } from './env.ts';
+import {
+	APP_PORT,
+	AUDIENCE,
+	JWKS_PORT,
+	ME_TOKEN,
+	PORT,
+	RECEIVABLES_TOKEN,
+	TOKEN_FILE,
+	USER
+} from './env.ts';
 
 const dir = mkdtempSync(join(tmpdir(), 'office-e2e-'));
 const issuer = `https://localhost:${JWKS_PORT}`;
@@ -74,6 +83,7 @@ const app = spawn('node', ['build'], {
 		PORT: String(APP_PORT),
 		PROTOCOL_HEADER: 'x-forwarded-proto',
 		RECEIVABLES_TOKEN,
+		ME_TOKEN,
 		// Never reach out from a test, whatever the shell has set
 		GITLAB_TOKEN: '',
 		ANTHROPIC_API_KEY: ''

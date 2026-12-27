@@ -470,3 +470,11 @@ A client's postcode and town are fields of their own now; the migration split th
 German one. The sender keeps its printed address as free text next to the separate fields, since a
 US address does not print as "postcode town". Not covered: cancelling writes no corrective e-invoice,
 and an XRechnung does not include the timesheet.
+
+## 2026-12-27 · me
+
+### <a id="d38"></a>D38 — me reads what is owed and overdue by token over the docker network
+
+`GET /api/dashboard` gives `me.hmmr.dev` the open and unbilled sums of [D33](#d33), the overdue
+invoices by number, and this month's hours with the average per day worked. Guarded the same way by
+a token of its own, `ME_TOKEN`. Client names stay here: the dashboard links to the invoice instead.
