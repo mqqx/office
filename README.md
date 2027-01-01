@@ -1,104 +1,87 @@
 # office
 
-Rechnungen, Zeiterfassung und (später) etwas Buchhaltung unter `office.hmmr.dev`. Die PDFs setzt
-[Typst](https://typst.app) mit einer Vorlage (`invoice/template.typ`), die App und Kommandozeile
-gemeinsam nutzen.
+Time tracking and invoicing for a one-person company with German clients: record the hours, and turn them
+into an invoice that meets the German e-invoicing rules. The interface is in German.
 
-## App
+![A day in the time sheet: client, topic, time and activity per row](docs/screenshots/time.webp)
 
-SvelteKit + SQLite (`node:sqlite`), hinter Cloudflare Access, gebaut wie `../travel`.
+## What it does
 
-- **Einstellungen:** Absender, Bankverbindungen, nächste Rechnungsnummer
-- **Kunden:** Kundennummer, Anschrift, USt-IdNr., Stundensatz, Steuerart, Zahlungsziel
-- **Zeiten:** ein Tag als Liste von Zeilen (Kunde, Thema, Zeit, Tätigkeit). Zeit als `1,5`, `1:30`,
-  `90m` oder Spanne `9–10:30`, auf Viertelstunden gerundet. Neue Zeilen übernehmen Kunde und Thema,
-  Themen und Tätigkeiten werden aus früheren Einträgen vorgeschlagen, ein Vortag lässt sich
-  übernehmen, und aus einer Tabelle kopierte Zeilen werden beim Einfügen zu Einträgen. Mit
-  `GITLAB_TOKEN` schlägt _GitLab abgleichen_ Zeilen aus der GitLab-Aktivität des Tages vor; welche
-  Projekte zu welchem Kunden gehören, steht beim Kunden. Mit `ANTHROPIC_API_KEY` formuliert Claude Haiku die Vorschläge
-  als kurze deutsche Zeile im Stil der bisherigen Einträge und wählt das Thema.
-  _Auswertung:_ Ø pro Tag und Woche, Stunden je Monat, KW, Kunde und Thema, Wert zum Stundensatz und
-  Suche über alle Einträge mit Anteil an der Zeit
-- **Rechnungen:** Entwurf mit PDF-Vorschau → _Ausstellen_ (nächste Nummer, Inhalt und PDF werden
-  eingefroren, erfasste Stunden des Zeitraums gelten als abgerechnet) → _bezahlt_. Stornieren lässt
-  die Nummer stehen und gibt die Stunden wieder frei. _Für Folgemonat kopieren_ schiebt den
-  Zeitraum weiter und zählt „Monat 3 von 24“ auf „Monat 4 von 24“.
-  Welche Absenderangaben die Fußzeile von Rechnung und Tätigkeitsnachweis zeigt, wird je
-  Rechnung angehakt und gilt für die nächste des Kunden weiter ([D34](docs/decisions.md#d34)).
-  Den Tätigkeitsnachweis einer ausgestellten Rechnung gibt es auch mit anderer Fußzeile und mit
-  oder ohne Uhrzeiten, nur für den Download ([D35](docs/decisions.md#d35)).
+- **Time:** a day is a list of rows. Type `1,5`, `1:30`, `90m` or `9–10:30`; topics and activities are
+  suggested from earlier entries, and rows copied from a spreadsheet can be pasted in.
+- **Suggestions from GitLab** (optional): the day's GitLab activity becomes ready-made rows, which Claude
+  words in the style of earlier entries.
+- **Invoices:** draft with a live PDF preview, issue, mark as paid. Issuing takes the next number, freezes
+  content and PDF, and marks the hours as billed; cancelling keeps the number and frees the hours.
+- **E-invoices:** every issued invoice is a ZUGFeRD PDF (profile EN 16931) and can also be downloaded as
+  XRechnung. If a detail is missing, the page says which one and an ordinary PDF is issued.
+- **Reports:** averages, hours by month, week, client and topic, and a search over all entries.
 
-- **E-Rechnung:** Jede ausgestellte Rechnung ist ein ZUGFeRD-PDF (Profil EN 16931) und lässt sich
-  zusätzlich als XRechnung herunterladen. Fehlt eine Angabe dafür, nennt die Rechnung sie; ohne sie
-  wird ein gewöhnliches PDF ausgestellt ([D37](docs/decisions.md#d37)).
+| Invoice                                                               | Time sheet attached to it                                                          |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| ![Example invoice in German, one page](docs/screenshots/invoice.webp) | ![Example time sheet listing days and activities](docs/screenshots/timesheet.webp) |
 
-- **Für wealth:** offene Rechnungen und noch nicht abgerechnete Stunden als JSON unter
-  `/api/receivables`, nur über das Docker-Netz des Hosts und mit `RECEIVABLES_TOKEN`
-  ([D33](docs/decisions.md#d33)).
+Every name, number and amount here is made up.
 
-Warum etwas so gebaut ist, wie es ist, steht in [docs/decisions.md](docs/decisions.md).
+## Built with
 
-Ausgestellte PDFs liegen in der Datenbank. Wer `data/office.db` sichert, sichert alle Rechnungen.
+SvelteKit (Svelte 5), TypeScript, SQLite through Node's built-in `node:sqlite`, and
+[Typst](https://typst.app), which sets the PDFs from one template (`invoice/template.typ`) shared by the app
+and the command line. Signing in is left to Cloudflare Access; the app checks its token on every request.
+Issued PDFs are stored in the database, so a copy of `data/office.db` holds every invoice.
+
+Why it is built the way it is: [docs/decisions.md](docs/decisions.md).
+
+## Run it
+
+Needs `typst` on the PATH (`brew install typst`); the container image brings its own.
 
 ```bash
 npm install
-npm run dev          # http://localhost:5173, meldet sich als DEV_USER aus .env an
-npm test && npm run check && npm run lint
-npm run e2e          # Browser-Tests gegen den Produktions-Build (Playwright)
+echo 'DEV_USER=tom@example.com' > .env   # who you are without Cloudflare Access
+npm run dev
 ```
-
-`npm run e2e` baut die App und startet sie wie auf dem Host: hinter einem Ersatz für Cloudflare
-Access (ein Wegwerf-Signaturschlüssel, `e2e/serve.ts`) und einem Proxy, der `x-forwarded-proto`
-setzt. Ein Test schlägt fehl, sobald eine Seite einen CSP-Verstoß meldet; `ops/release.sh` führt
-sie vor jedem Release aus.
-
-Lokal braucht es `typst` im PATH (`brew install typst`); das Image bringt eine gepinnte Version mit.
-
-## Release
 
 ```bash
-cp .env.example office.env   # Cloudflare-Access-Werte eintragen
-ops/release.sh 0.1.0         # Checks, Image, Tag, Deploy nach /opt/office
-ops/release.sh 0.1.0 --dry-run   # nur Checks und Image-Build, nichts wird gepusht
-# einmalig stattdessen: ops/first-deploy.sh (GitHub-Repo, office.env, Release, Backup-Cron)
+npm run lint && npm run check && npm test
+npm run e2e   # browser tests against the production build
 ```
 
-Voraussetzungen auf Seiten der Infrastruktur stehen in `../infra/README.md`
-(DNS-Eintrag über Cloudflare, Access-Application, Offsite-Backup).
+`.env.example` lists the optional settings, such as the GitLab and Claude keys. With `RECEIVABLES_TOKEN` and
+`ME_TOKEN`, two other apps of mine can read open invoices and unbilled hours ([D33](docs/decisions.md#d33),
+[D38](docs/decisions.md#d38)).
 
-## Kommandozeile
+## Invoices from the command line
 
-Ohne App, direkt aus einer TOML-Datei:
-
-## Vertraulichkeit
-
-Der Code ist generisch. **Echte Daten liegen nie im Repo:** `data/` (Datenbank, Absender, Rechnungen) und
-`out/` (PDFs) sind per `.gitignore` ausgeschlossen. `examples/` enthält nur Dummy-Daten.
-
-### Setup
+Without the app, straight from a TOML file:
 
 ```bash
-mkdir -p data && cp examples/issuer.toml data/issuer.toml   # dann mit echten Werten füllen
+./rechnung.sh examples/stunden.toml examples/issuer.toml   # writes out/stunden.pdf
 ```
 
-### Rechnung erstellen
+For real invoices, copy `examples/issuer.toml` to `data/issuer.toml` and fill it in; it is then used by default.
 
-```bash
-cp examples/stunden.toml data/2026/900001.toml   # Nummer, Datum, Zeitraum, Positionen anpassen
-./rechnung.sh data/2026/900001.toml              # -> out/900001.pdf
-./rechnung.sh examples/stunden.toml examples/issuer.toml   # Beispiel mit Dummy-Absender
-```
+- `tax`: `reverse-charge` (§ 13b, the default), `vat` (with `vat-rate`, default 19) or `none`
+- `period`: when the work was done; it also makes the title ("Rechnung Oktober 2026") unless `title` is set
+- `[[items]]`: `description`, `unit`, `price`, optional `detail` (a second line) and `quantity`; without
+  `quantity`, the hours of `[[timesheet]]` are added up
+- `[[timesheet]]`: `date`, `hours`, `description`; printed as an attachment
+- optional: `due-days` (default 14), `intro`, `note`, `currency`
 
-### Rechnungsdatei
+`examples/stunden.toml` bills hours with a time sheet, `examples/pauschale.toml` a monthly flat fee.
 
-- `tax`: `reverse-charge` (§ 13b, Standard), `vat` (mit `vat-rate`, Standard 19) oder `none`
-- `period`: Leistungszeitraum; daraus entsteht auch der Titel („Rechnung Oktober 2026“), außer `title` ist gesetzt
-- `[[items]]`: `description`, optional `detail` (zweite Zeile), `quantity`, `unit`, `price`.
-  Ohne `quantity` werden die Stunden aus `[[timesheet]]` summiert.
-- `[[timesheet]]`: `date`, `hours`, `description` — erscheint als Anlage „Tätigkeitsnachweis“
-- optional: `due-days` (Standard 14), `intro`, `note`, `currency`
+## Real data stays out
 
-Beispiele: `examples/stunden.toml` (Stunden mit Nachweis), `examples/pauschale.toml` (Monatspauschale).
+The code is generic. `data/` (database, sender, invoices) and `out/` (PDFs) are ignored by git, and `examples/`
+holds dummy data only.
 
-Schrift: [Inter](https://rsms.me/inter/) liegt unter `fonts/` (SIL Open Font License), damit das
-PDF überall gleich aussieht, auch später im Container.
+## Hosting
+
+`ops/` releases to my own server and needs a private repo, so it won't run elsewhere: `ops/first-deploy.sh`
+once, then `ops/release.sh X.Y.Z` (`--dry-run` checks and builds without pushing). `ops/set-secret.sh` puts a
+secret live without showing it.
+
+## License
+
+[MIT](LICENSE) for the code. The font [Inter](https://rsms.me/inter/) in `fonts/` is under the
+[SIL Open Font License](fonts/Inter-LICENSE.txt).
