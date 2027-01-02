@@ -56,6 +56,7 @@ The code is generic and so is this file: no client names, no real figures.
 | [D33](#d33) | wealth reads open invoices and unbilled hours past Access, by token          |                                                                |
 | [D34](#d34) | Each invoice chooses which sender details its footer shows                   |                                                                |
 | [D35](#d35) | An issued invoice's timesheet downloads with a footer and times of its own   |                                                                |
+| [D36](#d36) | Invoice wordmark with a visible issuer name                                  |                                                                |
 
 ---
 
@@ -478,3 +479,9 @@ and an XRechnung does not include the timesheet.
 `GET /api/dashboard` gives `me.hmmr.dev` the open and unbilled sums of [D33](#d33), the overdue
 invoices by number, and this month's hours with the average per day worked. Guarded the same way by
 a token of its own, `ME_TOKEN`. Client names stay here: the dashboard links to the invoice instead.
+
+## 2027-01-02 · office
+
+### <a id="d36"></a>D36 — Invoice wordmark with a visible issuer name
+
+The built-in wordmark only applies to its own issuer. The configured name stays below it because the footer is optional. Explicit logos take precedence and other issuers keep the text header.

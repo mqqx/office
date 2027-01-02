@@ -216,6 +216,10 @@
     {
       if "logo" in issuer {
         image(issuer.logo, height: 12mm)
+      } else if lower(issuer.name.trim()) == "hmmr dev llc" {
+        image("wordmark.svg", width: 48mm, alt: "hmmr.dev")
+        v(2mm)
+        text(size: 9pt, fill: muted, issuer.name)
       } else {
         text(size: 18pt, weight: "bold", fill: accent, tracking: -0.02em, issuer.name)
       }
